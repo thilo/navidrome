@@ -128,7 +128,7 @@ export const SongContextMenu = ({
       },
     },
     hide: {
-      enabled: true,
+      enabled: !record.albumHidden,
       label: translate(
         `resources.song.actions.${record.hidden ? 'unhide' : 'hide'}`,
       ),

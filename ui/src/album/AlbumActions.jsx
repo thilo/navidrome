@@ -26,6 +26,7 @@ import {
   openShareMenu,
 } from '../actions'
 import { formatBytes } from '../utils'
+import { playableIds } from '../common/skipHidden'
 import config from '../config'
 import { RefreshMetadataButton, ToggleFieldsMenu } from '../common'
 
@@ -56,21 +57,23 @@ const AlbumActions = ({
   const isDesktop = useMediaQuery((theme) => theme.breakpoints.up('md'))
   const isNotSmall = useMediaQuery((theme) => theme.breakpoints.up('sm'))
 
+  const playIds = record?.hidden ? ids : playableIds(data, ids)
+
   const handlePlay = React.useCallback(() => {
-    dispatch(playTracks(data, ids))
-  }, [dispatch, data, ids])
+    dispatch(playTracks(data, playIds))
+  }, [dispatch, data, playIds])
 
   const handlePlayNext = React.useCallback(() => {
-    dispatch(playNext(data, ids))
-  }, [dispatch, data, ids])
+    dispatch(playNext(data, playIds))
+  }, [dispatch, data, playIds])
 
   const handlePlayLater = React.useCallback(() => {
-    dispatch(addTracks(data, ids))
-  }, [dispatch, data, ids])
+    dispatch(addTracks(data, playIds))
+  }, [dispatch, data, playIds])
 
   const handleShuffle = React.useCallback(() => {
-    dispatch(shuffleTracks(data, ids))
-  }, [dispatch, data, ids])
+    dispatch(shuffleTracks(data, playIds))
+  }, [dispatch, data, playIds])
 
   const handleAddToPlaylist = React.useCallback(() => {
     const selectedIds = ids.filter((id) => !data[id].missing)

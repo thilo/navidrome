@@ -28,6 +28,7 @@ import {
 } from '../actions'
 import { LoveButton } from './LoveButton'
 import { HideButton } from './HideButton'
+import { hiddenAlbumFilter } from './skipHidden'
 import config from '../config'
 import { formatBytes } from '../utils'
 import { artistDownloadSize } from './artist'
@@ -255,6 +256,7 @@ export const AlbumContextMenu = (props) =>
           album_id: props.record.id,
           disc_number: props.discNumber,
           missing: false,
+          ...hiddenAlbumFilter(props.record),
         },
       }}
     />

@@ -5,6 +5,7 @@ import { IconButton } from '@material-ui/core'
 import { useDispatch } from 'react-redux'
 import { useDataProvider } from 'react-admin'
 import { playTracks } from '../actions'
+import { hiddenAlbumFilter } from './skipHidden'
 
 export const PlayButton = ({ record, size, className }) => {
   let extractSongsData = function (response) {
@@ -25,6 +26,7 @@ export const PlayButton = ({ record, size, className }) => {
         filter: {
           album_id: record.id,
           disc_number: record.discNumber,
+          ...hiddenAlbumFilter(record),
         },
       })
       .then((response) => {
