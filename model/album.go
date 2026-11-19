@@ -65,8 +65,6 @@ type Album struct {
 	Tags         Tags         `structs:"tags" json:"tags,omitempty" hash:"ignore"`       // All imported tags for this album
 	Participants Participants `structs:"participants" json:"participants" hash:"ignore"` // All artists that participated in this album
 
-	Hidden bool `structs:"-" json:"hidden" hash:"ignore"` // Set by the user; never written by the scanner
-
 	Missing    bool      `structs:"missing" json:"missing"`                      // If all file of the album ar missing
 	ImportedAt time.Time `structs:"imported_at" json:"importedAt" hash:"ignore"` // When this album was imported/updated
 	CreatedAt  time.Time `structs:"created_at" json:"createdAt"`                 // Oldest CreatedAt for all songs in this album

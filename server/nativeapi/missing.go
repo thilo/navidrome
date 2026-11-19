@@ -41,6 +41,7 @@ func (r *missingRepository) parseOptions(options []rest.QueryOptions) rest.Query
 		opt.Filters = maps.Clone(opt.Filters)
 	}
 	opt.Filters["missing"] = "true"
+	opt.Filters["include_hidden"] = "true"
 	return opt
 }
 

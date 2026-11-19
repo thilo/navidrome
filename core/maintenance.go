@@ -257,11 +257,12 @@ func (s *maintenanceService) refreshAlbumChunk(ctx context.Context, albumIDs []s
 
 // getAffectedAlbumIDs returns distinct album IDs from missing media files
 func (s *maintenanceService) getAffectedAlbumIDs(ctx context.Context, ids []string) ([]string, error) {
-	var filters squirrel.Sqlizer = squirrel.Eq{"missing": true}
+	var filters squirrel.Sqlizer = squirrel.And{squirrel.Eq{"missing": true}, model.IncludeHiddenFilter{}}
 	if len(ids) > 0 {
 		filters = squirrel.And{
 			squirrel.Eq{"missing": true},
 			squirrel.Eq{"media_file.id": ids},
+			model.IncludeHiddenFilter{},
 		}
 	}
 
