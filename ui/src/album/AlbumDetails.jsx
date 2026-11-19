@@ -26,6 +26,7 @@ import {
   CollapsibleComment,
   DurationField,
   formatRange,
+  HideButton,
   LoveButton,
   RatingField,
   SizeField,
@@ -272,6 +273,12 @@ const AlbumDetails = (props) => {
                 resource={'album'}
                 size={isDesktop ? 'default' : 'small'}
                 aria-label="love"
+                color="primary"
+              />
+              <HideButton
+                resource={'album'}
+                record={record}
+                size={isDesktop ? 'default' : 'small'}
                 color="primary"
               />
             </Typography>

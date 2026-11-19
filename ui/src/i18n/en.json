@@ -40,13 +40,16 @@
         "tags": "Additional Tags",
         "mappedTags": "Mapped tags",
         "rawTags": "Raw tags",
-        "missing": "Missing"
+        "missing": "Missing",
+        "includeHidden": "Include Hidden"
       },
       "actions": {
         "addToQueue": "Play Later",
         "playNow": "Play Now",
         "addToPlaylist": "Add to Playlist",
         "showInPlaylist": "Show in Playlist",
+        "hide": "Hide",
+        "unhide": "Unhide",
         "shuffleAll": "Shuffle All",
         "download": "Download",
         "playNext": "Play Next",
@@ -83,13 +86,16 @@
         "grouping": "Grouping",
         "media": "Media",
         "mood": "Mood",
-        "missing": "Missing"
+        "missing": "Missing",
+        "includeHidden": "Include Hidden"
       },
       "actions": {
         "playAll": "Play",
         "playNext": "Play Next",
         "addToQueue": "Play Later",
         "share": "Share",
+        "hide": "Hide",
+        "unhide": "Unhide",
         "shuffle": "Shuffle",
         "addToPlaylist": "Add to Playlist",
         "download": "Download",

@@ -170,6 +170,10 @@ const AlbumFilter = (props) => {
           label={<FavoriteIcon fontSize={'small'} />}
         />
       )}
+      <NullableBooleanInput
+        source="include_hidden"
+        label="resources.album.fields.includeHidden"
+      />
       {isAdmin && <NullableBooleanInput source="missing" />}
     </Filter>
   )

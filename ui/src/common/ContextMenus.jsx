@@ -27,6 +27,7 @@ import {
   openShareMenu,
 } from '../actions'
 import { LoveButton } from './LoveButton'
+import { HideButton } from './HideButton'
 import config from '../config'
 import { formatBytes } from '../utils'
 import { artistDownloadSize } from './artist'
@@ -210,6 +211,9 @@ const ContextMenu = ({
         visible={config.enableFavourites && showLove && present}
         color={color}
       />
+      {resource === 'album' && (
+        <HideButton resource={resource} record={record} color={color} />
+      )}
       <MoreButton
         record={record}
         onClick={handleClick}

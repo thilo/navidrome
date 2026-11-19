@@ -23,6 +23,7 @@ import {
   openShareMenu,
 } from '../actions'
 import { LoveButton } from './LoveButton'
+import { useToggleHidden } from './useToggleHidden'
 import config from '../config'
 import { playSimilar } from './playbackActions.js'
 import { formatBytes } from '../utils'
@@ -70,6 +71,7 @@ export const SongContextMenu = ({
   const [playlistsLoaded, setPlaylistsLoaded] = useState(false)
   const { permissions } = usePermissions()
   const redirect = useRedirect()
+  const [toggleHidden] = useToggleHidden('song', record)
 
   const options = {
     playNow: {
@@ -124,6 +126,13 @@ export const SongContextMenu = ({
       action: (record, e) => {
         setPlaylistAnchorEl(e.currentTarget)
       },
+    },
+    hide: {
+      enabled: true,
+      label: translate(
+        `resources.song.actions.${record.hidden ? 'unhide' : 'hide'}`,
+      ),
+      action: toggleHidden,
     },
     share: {
       enabled: config.enableSharing,
