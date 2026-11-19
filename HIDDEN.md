@@ -14,7 +14,8 @@ without the mark, such as the scanner's admin context, see every row.
   album page song list, the song query of a hidden album's play button, missing files page).
   Subsonic and Jellyfin have no opt-in.
 - Subsonic `getAlbum` and `getSong` answer "not found" for hidden items, `getPlaylist` omits hidden
-  songs. `Get` still resolves hidden items, so cover art, streaming, download and scrobbling by ID
+  songs (with its own song count and duration) and `updatePlaylist` maps `songIndexToRemove` through
+  the same filter. `Get` still resolves hidden items, so cover art, streaming, download and scrobbling by ID
   keep working.
 - `PUT /api/song/{id}/hidden` and `PUT /api/album/{id}/hidden` take `{"hidden": true|false}` and
   write the caller's own flag; unknown IDs return 404.
@@ -22,21 +23,27 @@ without the mark, such as the scanner's admin context, see every row.
   (`ui/src/common/skipHidden.js`). A clicked hidden song, and the songs of a hidden album, still
   play. Playlist track listings show hidden songs dimmed.
 
+- Saved play queues and bookmarks keep hidden songs, so a directly played hidden song survives a reload.
+
 Not covered:
+- Smart playlists store their tracks when refreshed, with the hidden set of the user who triggered
+  the refresh; changes show after the next refresh. Subsonic `getPlaylists` counts include hidden songs.
 - Artist album and song counters are computed by the scanner and include hidden items.
 - Insights and Prometheus counters are unaffected (their contexts are not marked).
 - Only `en.json` has the new strings.
 
 ## New files (no rebase conflicts expected)
 
-- `db/migrations/20260922230429_add_annotation_hidden.sql`: versioned right after the base tag's
-  latest migration; when rebasing onto a tag with newer migrations, rename it to sort after them.
+- `db/migrations/20260922230430_add_annotation_hidden.go`: adds `annotation.hidden` and drops the
+  `hidden` columns an earlier build created on `album` and `media_file`. `20260922230429_add_hidden_flag.sql`
+  is a placeholder for databases that ran that build. Both sort right after the base tag's latest
+  migration; when rebasing onto a tag with newer migrations, rename them to sort after them.
 - `model/hidden.go`: context mark, `IncludeHiddenFilter`, `HiddenSetter`
 - `persistence/hidden.go`, `persistence/hidden_test.go`: predicate, filter, `SetHidden`
 - `scanner/scanner_hidden_test.go`: scans with a hidden track
 - `server/hidden.go`: `FilterHidden` middleware
 - `server/nativeapi/hidden.go`, `server/nativeapi/hidden_test.go`: PUT routes
-- `server/subsonic/hidden.go`: hidden checks for getAlbum and getSong
+- `server/subsonic/hidden.go`, `server/subsonic/hidden_test.go`: hidden checks for getAlbum and getSong, index mapping for updatePlaylist
 - `ui/src/common/HiddenOverlay.jsx`, `HideButton.jsx`, `HideButton.test.jsx`, `skipHidden.js`,
   `skipHidden.test.js`, `useToggleHidden.jsx`, `useToggleHidden.test.jsx`
 
@@ -56,6 +63,7 @@ Not covered:
   - `dbMediaFiles.toModels`: `withAlbumHidden`;
   - comment on `getAllIDs`.
 - `persistence/playlist_repository.go`: `tracksQuery` selects `hidden` and `album_hidden`.
+- `persistence/playqueue_repository.go`: `loadTracks` adds `model.IncludeHiddenFilter{}`.
 - `persistence/playlist_track_repository.go`: `toModels` calls `withAlbumHidden`.
 - `persistence/smart_playlist_repository.go`: `applyHiddenFor("media_file", ...)` on the count and select queries.
 - `server/nativeapi/native_api.go`: `api.addHiddenRoute(r)` and `r.Use(server.FilterHidden)`.
@@ -63,7 +71,7 @@ Not covered:
 - `core/maintenance.go`: `getAffectedAlbumIDs` adds `model.IncludeHiddenFilter{}`.
 - `server/subsonic/api.go`, `server/jellyfin/api.go`: `r.Use(server.FilterHidden)` after authentication.
 - `server/subsonic/browsing.go`: `GetAlbum` and `GetSong` call `isHiddenAlbum` / `isHiddenSong`.
-- `server/subsonic/playlists.go`: `getPlaylist` drops hidden songs.
+- `server/subsonic/playlists.go`: `getPlaylist` drops hidden songs and recounts; `UpdatePlaylist` maps removal indexes.
 - `ui/src/common/Artwork.jsx`: mount `HiddenOverlay` when `record.hidden`.
 - `ui/src/album/AlbumGridView.jsx`, `ui/src/album/AlbumTableView.jsx`, `ui/src/common/SongDatagrid.jsx`: dim hidden items with the missing-item class.
 - `ui/src/common/SongDatagrid.jsx`, `ui/src/album/AlbumSongs.jsx`, `ui/src/album/AlbumActions.jsx`, `ui/src/playlist/PlaylistSongs.jsx`, `ui/src/playlist/PlaylistActions.jsx`: skip hidden songs when playing a collection.
