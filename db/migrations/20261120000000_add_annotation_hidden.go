@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	goose.AddMigrationContext(Up20260922230430, Down20260922230430)
+	goose.AddMigrationContext(Up20261120000000, Down20261120000000)
 }
 
 func hasColumn(ctx context.Context, tx *sql.Tx, table, column string) (bool, error) {
@@ -17,9 +17,10 @@ func hasColumn(ctx context.Context, tx *sql.Tx, table, column string) (bool, err
 	return n > 0, err
 }
 
-// Up20260922230430 adds the per-user hidden flag to annotation and drops the global hidden columns
-// that an earlier build of this fork created on album and media_file.
-func Up20260922230430(ctx context.Context, tx *sql.Tx) error {
+// Up20261120000000 adds the per-user hidden flag to annotation and drops the global hidden columns
+// that earlier builds of this fork created on album and media_file. It is idempotent because those
+// builds used other migration versions, and databases may be in any of their states.
+func Up20261120000000(ctx context.Context, tx *sql.Tx) error {
 	if ok, err := hasColumn(ctx, tx, "annotation", "hidden"); err != nil {
 		return err
 	} else if !ok {
@@ -41,7 +42,7 @@ func Up20260922230430(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-func Down20260922230430(ctx context.Context, tx *sql.Tx) error {
+func Down20261120000000(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, "ALTER TABLE annotation DROP COLUMN hidden")
 	return err
 }
