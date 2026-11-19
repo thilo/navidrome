@@ -40,6 +40,7 @@ const AlbumShowLayout = (props) => {
           addLabel={false}
           reference="song"
           target="album_id"
+          filter={{ include_hidden: true }}
           sort={{ field: 'album', order: 'ASC' }}
           perPage={0}
           pagination={null}

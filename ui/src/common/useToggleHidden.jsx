@@ -1,13 +1,13 @@
 import { useCallback, useState } from 'react'
-import { useDataProvider, useNotify } from 'react-admin'
+import { useNotify, useRefresh } from 'react-admin'
 import httpClient from '../dataProvider/httpClient'
 import { REST_URL } from '../consts'
 
 // Toggles the hidden flag of a song or album through PUT /api/{resource}/{id}/hidden, then
-// refetches the record so the UI reflects the new state.
+// reloads the current view so lists drop or dim the item.
 export const useToggleHidden = (resource, record = {}) => {
   const [loading, setLoading] = useState(false)
-  const dataProvider = useDataProvider()
+  const refresh = useRefresh()
   const notify = useNotify()
   const id = record.mediaFileId || record.id
 
@@ -17,10 +17,10 @@ export const useToggleHidden = (resource, record = {}) => {
       method: 'PUT',
       body: JSON.stringify({ hidden: !record.hidden }),
     })
-      .then(() => dataProvider.getOne(resource, { id }))
-      .catch(() => notify('ra.page.error', { type: 'warning' }))
+      .then(() => refresh())
+      .catch(() => notify('ra.notification.http_error', { type: 'warning' }))
       .finally(() => setLoading(false))
-  }, [resource, id, record.hidden, dataProvider, notify])
+  }, [resource, id, record.hidden, refresh, notify])
 
   return [toggleHidden, loading]
 }
