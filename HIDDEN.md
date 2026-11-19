@@ -1,24 +1,37 @@
 # Hidden flag
 
-Songs and albums carry a `hidden` flag. Hidden items are excluded from album and song queries
-(lists, search, random, similar, Subsonic) unless the request opts in. Hiding an album writes the
-flag to its tracks too; unhiding clears it. A track added to a hidden album by a later scan is
-visible until the album is hidden again. Queries without a logged-in user (scanner) see everything.
+Songs and albums carry a `hidden` flag. A song is hidden when its own flag or its album's flag is
+set, so unhiding an album leaves individually hidden songs hidden.
 
-Opt-in: native API filter `include_hidden=true` (the UI's Include Hidden filter). Subsonic has no
-opt-in, so hidden items never appear there.
+Repositories exclude hidden rows only for client requests: the native, Subsonic and Jellyfin auth
+groups mark the request context (`server.FilterHidden`). Contexts without the mark, such as the
+scanner's admin context, see every row.
 
-Set the flag: `PUT /api/song/{id}/hidden` or `PUT /api/album/{id}/hidden` with `{"hidden": true}`.
+- Native API / UI: the filter `include_hidden=true` (the UI's Include Hidden filter, and the album
+  page's song list) lifts the exclusion. Subsonic and Jellyfin have no opt-in.
+- Subsonic `getAlbum` and `getSong` answer "not found" for hidden items. `Get` still resolves them,
+  so cover art, streaming, download and scrobbling of already queued items keep working.
+- `PUT /api/song/{id}/hidden` and `PUT /api/album/{id}/hidden` (admin only) take
+  `{"hidden": true|false}`; unknown IDs return 404.
 
-Not covered: playlist track listings and artist counters do not filter hidden items.
+Not covered:
+- Playlist track listings (non-smart) show hidden tracks.
+- Artist album and song counters are computed by the scanner and include hidden items.
+- Songs of a hidden album report `hidden: false`; only the album carries the flag.
+- Insights and Prometheus counters are unaffected (their contexts are not marked).
+- Only `en.json` has the new strings.
 
 ## New files (no rebase conflicts expected)
 
-- `db/migrations/20261119000000_add_hidden_flag.sql`
-- `model/hidden.go`: `HiddenSetter`
+- `db/migrations/20260922230429_add_hidden_flag.sql`: versioned right after the base tag's latest
+  migration; when rebasing onto a tag with newer migrations, rename it to sort after them.
+- `model/hidden.go`: context mark and `HiddenSetter`
 - `persistence/hidden.go`, `persistence/hidden_test.go`: predicate, filter, `SetHidden`
-- `server/nativeapi/hidden.go`: PUT routes
-- `ui/src/common/HiddenOverlay.jsx`, `ui/src/common/HideButton.jsx`, `ui/src/common/HideButton.test.jsx`, `ui/src/common/useToggleHidden.jsx`
+- `scanner/scanner_hidden_test.go`: scans with a hidden track
+- `server/hidden.go`: `FilterHidden` middleware
+- `server/nativeapi/hidden.go`, `server/nativeapi/hidden_test.go`: PUT routes
+- `server/subsonic/hidden.go`: hidden checks for getAlbum and getSong
+- `ui/src/common/HiddenOverlay.jsx`, `HideButton.jsx`, `HideButton.test.jsx`, `useToggleHidden.jsx`, `useToggleHidden.test.jsx`
 
 ## Edits to upstream files (rebase checklist)
 
@@ -30,10 +43,15 @@ Not covered: playlist track listings and artist counters do not filter hidden it
 - `persistence/mediafile_repository.go`:
   - register `include_hidden` filter in `mediaFileFilter`;
   - `selectMediaFile`, `CountAll`, `GetRandom` (first pass): wrap with `applyHidden`;
-  - `Get`: same marker as above.
-- `server/nativeapi/native_api.go`: `api.addHiddenRoute(r)`.
+  - `GetRandom` second pass and `Get`: pass `includeHiddenMarker{}`;
+  - comment on `getAllIDs`.
+- `persistence/smart_playlist_repository.go`: `applyHiddenFor("media_file", ...)` on the count and select queries.
+- `server/nativeapi/native_api.go`: `api.addHiddenRoute(r)` and `r.Use(server.FilterHidden)`.
+- `server/subsonic/api.go`, `server/jellyfin/api.go`: `r.Use(server.FilterHidden)` after authentication.
+- `server/subsonic/browsing.go`: `GetAlbum` and `GetSong` call `isHiddenAlbum` / `isHiddenSong`.
 - `ui/src/common/Artwork.jsx`: mount `HiddenOverlay` when `record.hidden`.
 - `ui/src/album/AlbumGridView.jsx`, `ui/src/album/AlbumTableView.jsx`, `ui/src/common/SongDatagrid.jsx`: dim hidden items with the missing-item class.
+- `ui/src/album/AlbumShow.jsx`: `filter={{ include_hidden: true }}` on the song list.
 - `ui/src/common/index.js`: export `HideButton`.
 - `ui/src/common/SongContextMenu.jsx`: import and call `useToggleHidden`, add `hide` menu option before `share`.
 - `ui/src/common/ContextMenus.jsx`: mount `HideButton` for albums after `LoveButton`.
@@ -44,6 +62,6 @@ Not covered: playlist track listings and artist counters do not filter hidden it
 ## Build and test
 
 ```
-go test -tags netgo,sqlite_fts5 ./persistence/... ./server/... ./model/...
+go test -tags netgo,sqlite_fts5 ./persistence/... ./server/... ./model/... ./scanner/...
 cd ui && npm run lint && npm test && npm run build
 ```
