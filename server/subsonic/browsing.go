@@ -192,6 +192,9 @@ func (api *Router) GetAlbum(r *http.Request) (*responses.Subsonic, error) {
 	ctx := r.Context()
 
 	album, err := api.ds.Album(ctx).Get(id)
+	if err == nil && isHiddenAlbum(ctx, api.ds, id) {
+		err = model.ErrNotFound
+	}
 	if errors.Is(err, model.ErrNotFound) {
 		log.Error(ctx, "Requested AlbumID not found ", "id", id)
 		return nil, newError(responses.ErrorDataNotFound, "Album not found")
@@ -248,6 +251,9 @@ func (api *Router) GetSong(r *http.Request) (*responses.Subsonic, error) {
 	ctx := r.Context()
 
 	mf, err := api.ds.MediaFile(ctx).Get(id)
+	if err == nil && isHiddenSong(ctx, api.ds, id) {
+		err = model.ErrNotFound
+	}
 	if errors.Is(err, model.ErrNotFound) {
 		log.Error(r, "Requested MediaFileID not found ", "id", id)
 		return nil, newError(responses.ErrorDataNotFound, "Song not found")
