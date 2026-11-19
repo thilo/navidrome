@@ -82,7 +82,7 @@ func (m *dbMediaFile) PostMapArgs(args map[string]any) error {
 type dbMediaFiles []dbMediaFile
 
 func (m dbMediaFiles) toModels() model.MediaFiles {
-	return slice.Map(m, func(mf dbMediaFile) model.MediaFile { return *mf.MediaFile })
+	return slice.Map(m, func(mf dbMediaFile) model.MediaFile { return *withAlbumHidden(mf.MediaFile) })
 }
 
 func NewMediaFileRepository(ctx context.Context, db dbx.Builder) model.MediaFileRepository {
@@ -208,11 +208,12 @@ func (r *mediaFileRepository) selectMediaFile(options ...model.QueryOptions) Sel
 		LeftJoin("library on media_file.library_id = library.id")
 	sql = r.withAnnotation(sql, "media_file.id")
 	sql = r.withBookmark(sql, "media_file.id")
+	sql = r.albumHiddenColumn(sql, "media_file")
 	return r.applyHidden(r.applyLibraryFilter(sql), options...)
 }
 
 func (r *mediaFileRepository) Get(id string) (*model.MediaFile, error) {
-	res, err := r.GetAll(model.QueryOptions{Filters: And{Eq{"media_file.id": id}, includeHiddenMarker{}}})
+	res, err := r.GetAll(model.QueryOptions{Filters: And{Eq{"media_file.id": id}, model.IncludeHiddenFilter{}}})
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +274,7 @@ func (r *mediaFileRepository) GetRandom(options ...model.QueryOptions) (model.Me
 
 	// Re-shuffle in Phase 2: `WHERE rowid IN (...)` returns rows in ascending rowid order, not
 	// the random order from Phase 1. Sorting only the (<=Max) hydrated rows is negligible.
-	sq := r.selectMediaFile(model.QueryOptions{Filters: includeHiddenMarker{}}).Where(Eq{"media_file.rowid": rowids}).OrderBy("random()")
+	sq := r.selectMediaFile(model.QueryOptions{Filters: model.IncludeHiddenFilter{}}).Where(Eq{"media_file.rowid": rowids}).OrderBy("random()")
 	var res dbMediaFiles
 	if err := r.queryAll(sq, &res); err != nil {
 		return nil, err

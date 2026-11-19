@@ -36,6 +36,7 @@ type dbPlaylistTracks []dbPlaylistTrack
 
 func (t dbPlaylistTracks) toModels() model.PlaylistTracks {
 	return slice.Map(t, func(trk dbPlaylistTrack) model.PlaylistTrack {
+		withAlbumHidden(&trk.PlaylistTrack.MediaFile)
 		return *trk.PlaylistTrack
 	})
 }

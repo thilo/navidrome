@@ -233,7 +233,7 @@ func (r *albumRepository) selectAlbum(options ...model.QueryOptions) SelectBuild
 }
 
 func (r *albumRepository) Get(id string) (*model.Album, error) {
-	res, err := r.GetAll(model.QueryOptions{Filters: And{Eq{"album.id": id}, includeHiddenMarker{}}})
+	res, err := r.GetAll(model.QueryOptions{Filters: And{Eq{"album.id": id}, model.IncludeHiddenFilter{}}})
 	if err != nil {
 		return nil, err
 	}

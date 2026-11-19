@@ -10,6 +10,7 @@ type Annotations struct {
 	Starred       bool       `structs:"starred"        json:"starred,omitempty"  `
 	StarredAt     *time.Time `structs:"starred_at"     json:"starredAt,omitempty"`
 	AverageRating float64    `structs:"average_rating" json:"averageRating,omitempty"`
+	Hidden        bool       `structs:"-"              json:"hidden"` // per-user; see HIDDEN.md
 }
 
 type AnnotatedRepository interface {

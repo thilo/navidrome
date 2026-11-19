@@ -23,7 +23,8 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// The scanner runs as an admin user without the hide-hidden mark, so it must still see hidden rows.
+// The scanner runs as an admin user without the hide-hidden mark, so it must still see rows that
+// the admin has hidden.
 var _ = Describe("Scanner with hidden items", Ordered, func() {
 	var ctx context.Context
 	var ds *tests.MockDataStore
@@ -66,6 +67,7 @@ var _ = Describe("Scanner with hidden items", Ordered, func() {
 		Expect(mfs).To(HaveLen(1))
 		hiddenID := mfs[0].ID
 		Expect(ds.MediaFile(ctx).(model.HiddenSetter).SetHidden(true, hiddenID)).To(Succeed())
+		Expect(ds.Album(ctx).(model.HiddenSetter).SetHidden(true, mfs[0].AlbumID)).To(Succeed())
 
 		_, err = s.ScanAll(ctx, true)
 		Expect(err).ToNot(HaveOccurred())

@@ -75,6 +75,7 @@ func (r sqlRepository) withAnnotation(query SelectBuilder, idField string) Selec
 			"starred_at",
 			"play_date",
 			"rated_at",
+			"coalesce(annotation.hidden, 0) as hidden",
 		)
 	if conf.Server.AlbumPlayCountMode == consts.AlbumPlayCountModeNormalized && r.tableName == "album" {
 		query = query.Columns(

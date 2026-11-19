@@ -11,10 +11,10 @@ import (
 	"github.com/navidrome/navidrome/server"
 )
 
-// addHiddenRoute registers PUT /song/{id}/hidden and PUT /album/{id}/hidden (admin only), taking
-// {"hidden": bool}.
+// addHiddenRoute registers PUT /song/{id}/hidden and PUT /album/{id}/hidden, taking {"hidden": bool}.
+// The flag belongs to the logged-in user.
 func (api *Router) addHiddenRoute(r chi.Router) {
-	r = r.With(adminOnlyMiddleware, server.URLParamsMiddleware)
+	r = r.With(server.URLParamsMiddleware)
 	r.Put("/song/{id}/hidden", func(w http.ResponseWriter, r *http.Request) {
 		repo := api.ds.MediaFile(r.Context())
 		setHidden(w, r, repo, repo.Exists)

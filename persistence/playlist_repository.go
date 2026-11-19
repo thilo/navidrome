@@ -378,6 +378,7 @@ func (r *playlistRepository) enqueueCoverRebuild(id string) {
 func (r *playlistRepository) tracksQuery(query SelectBuilder, id string) SelectBuilder {
 	query = r.applyLibraryFilter(query, "f")
 	userID := loggedUser(r.ctx).ID
+	query = r.albumHiddenColumn(query, "f")
 	return query.
 		Columns(
 			"coalesce(starred, 0) as starred",
@@ -386,6 +387,7 @@ func (r *playlistRepository) tracksQuery(query SelectBuilder, id string) SelectB
 			"play_date",
 			"coalesce(rating, 0) as rating",
 			"rated_at",
+			"coalesce(annotation.hidden, 0) as hidden",
 			"f.*",
 			"playlist_tracks.*",
 			"library.path as library_path",

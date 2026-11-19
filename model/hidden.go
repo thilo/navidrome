@@ -4,8 +4,9 @@ import "context"
 
 type hideHiddenKey struct{}
 
-// WithHideHidden marks ctx as a client request (native or Subsonic API), for which repositories
-// exclude hidden albums and songs. Contexts without the mark, such as the scanner's, see every row.
+// WithHideHidden marks ctx as a client request (native, Subsonic or Jellyfin API), for which
+// repositories exclude the albums and songs the logged-in user has hidden. Contexts without the
+// mark, such as the scanner's, see every row.
 func WithHideHidden(ctx context.Context) context.Context {
 	return context.WithValue(ctx, hideHiddenKey{}, true)
 }
@@ -16,8 +17,14 @@ func HideHidden(ctx context.Context) bool {
 	return v
 }
 
-// HiddenSetter is implemented by the album and media file repositories. A song is hidden when its
-// own flag or its album's flag is set, so unhiding an album leaves individually hidden songs hidden.
+// IncludeHiddenFilter is a query filter that matches every row and lifts the exclusion of hidden
+// items from the query.
+type IncludeHiddenFilter struct{}
+
+func (IncludeHiddenFilter) ToSql() (string, []any, error) { return "1=1", nil, nil }
+
+// HiddenSetter is implemented by the album and media file repositories. The flag is stored per
+// user, in the annotations of the logged-in user.
 type HiddenSetter interface {
 	SetHidden(hidden bool, ids ...string) error
 }

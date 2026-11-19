@@ -54,7 +54,8 @@ func (api *Router) getPlaylist(ctx context.Context, id string) (*responses.Subso
 	response.Playlist = &responses.PlaylistWithSongs{
 		Playlist: api.buildPlaylist(ctx, *pls),
 	}
-	response.Playlist.Entry = slice.MapWithArg(pls.MediaFiles(), ctx, childFromMediaFile)
+	visible := slice.Filter(pls.MediaFiles(), func(mf model.MediaFile) bool { return !mf.Hidden })
+	response.Playlist.Entry = slice.MapWithArg(visible, ctx, childFromMediaFile)
 	return response, nil
 }
 
