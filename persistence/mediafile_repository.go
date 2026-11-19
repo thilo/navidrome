@@ -127,6 +127,7 @@ var mediaFileFilter = sync.OnceValue(func() map[string]filterFunc {
 		"library_id": libraryIdFilter,
 		"path":       startsWithFilter("media_file.path"),
 	}
+	filters["include_hidden"] = includeHiddenFilter
 	// Add all album tags as filters
 	for tag := range model.TagMappings() {
 		if _, exists := filters[string(tag)]; !exists {
@@ -149,7 +150,7 @@ func mediaFileRecentlyAddedSort() string {
 
 func (r *mediaFileRepository) CountAll(options ...model.QueryOptions) (int64, error) {
 	query := r.newSelect()
-	query = r.applyLibraryFilter(query)
+	query = r.applyHidden(r.applyLibraryFilter(query), options...)
 	// The annotation join is expensive with count(distinct) and pointless unless a filter uses it.
 	if filtersNeedAnnotation(r.applyFilters(query, options...)) {
 		query = r.withAnnotation(query, "media_file.id")
@@ -207,11 +208,11 @@ func (r *mediaFileRepository) selectMediaFile(options ...model.QueryOptions) Sel
 		LeftJoin("library on media_file.library_id = library.id")
 	sql = r.withAnnotation(sql, "media_file.id")
 	sql = r.withBookmark(sql, "media_file.id")
-	return r.applyLibraryFilter(sql)
+	return r.applyHidden(r.applyLibraryFilter(sql), options...)
 }
 
 func (r *mediaFileRepository) Get(id string) (*model.MediaFile, error) {
-	res, err := r.GetAll(model.QueryOptions{Filters: Eq{"media_file.id": id}})
+	res, err := r.GetAll(model.QueryOptions{Filters: And{Eq{"media_file.id": id}, includeHiddenMarker{}}})
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +257,7 @@ func (r *mediaFileRepository) GetRandom(options ...model.QueryOptions) (model.Me
 
 	rowidQuery := Select("media_file.rowid").From(r.tableName)
 	rowidQuery = r.applyFilters(rowidQuery, model.QueryOptions{Filters: opt.Filters})
-	rowidQuery = r.applyLibraryFilter(rowidQuery)
+	rowidQuery = r.applyHidden(r.applyLibraryFilter(rowidQuery), opt)
 	rowidQuery = rowidQuery.OrderBy("random()")
 	if opt.Max > 0 {
 		rowidQuery = rowidQuery.Limit(uint64(opt.Max))

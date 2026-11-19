@@ -1,0 +1,7 @@
+-- +goose Up
+ALTER TABLE media_file ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE album ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- +goose Down
+ALTER TABLE media_file DROP COLUMN hidden;
+ALTER TABLE album DROP COLUMN hidden;

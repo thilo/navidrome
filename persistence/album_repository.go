@@ -137,6 +137,7 @@ var albumFilters = sync.OnceValue(func() map[string]filterFunc {
 		"role_total_id":   allRolesFilter,
 		"library_id":      libraryIdFilter,
 	}
+	filters["include_hidden"] = includeHiddenFilter
 	// Add all album tags as filters
 	for tag := range model.AlbumLevelTags() {
 		filters[string(tag)] = tagIDFilter
@@ -192,7 +193,7 @@ func allRolesFilter(_ string, value any) Sqlizer {
 
 func (r *albumRepository) CountAll(options ...model.QueryOptions) (int64, error) {
 	query := r.newSelect()
-	query = r.applyLibraryFilter(query)
+	query = r.applyHidden(r.applyLibraryFilter(query), options...)
 	if filtersNeedAnnotation(r.applyFilters(query, options...)) {
 		query = r.withAnnotation(query, "album.id")
 	}
@@ -228,11 +229,11 @@ func (r *albumRepository) selectAlbum(options ...model.QueryOptions) SelectBuild
 	sql := r.newSelect(options...).Columns("album.*", "library.path as library_path", "library.name as library_name").
 		LeftJoin("library on album.library_id = library.id")
 	sql = r.withAnnotation(sql, "album.id")
-	return r.applyLibraryFilter(sql)
+	return r.applyHidden(r.applyLibraryFilter(sql), options...)
 }
 
 func (r *albumRepository) Get(id string) (*model.Album, error) {
-	res, err := r.GetAll(model.QueryOptions{Filters: Eq{"album.id": id}})
+	res, err := r.GetAll(model.QueryOptions{Filters: And{Eq{"album.id": id}, includeHiddenMarker{}}})
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +262,7 @@ func (r *albumRepository) hydrateArtwork(albums model.Albums) {
 
 // getAllIDs returns the IDs of GetAll's row set, skipping its column projection and JSON decoding.
 func (r *albumRepository) getAllIDs(options ...model.QueryOptions) ([]string, error) {
-	sq := r.applyLibraryFilter(r.newSelect(options...).Columns("album.id"))
+	sq := r.applyHidden(r.applyLibraryFilter(r.newSelect(options...).Columns("album.id")), options...)
 	if filtersNeedAnnotation(sq) {
 		sq = r.withAnnotation(sq, "album.id")
 	}
