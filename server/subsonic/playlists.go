@@ -56,6 +56,12 @@ func (api *Router) getPlaylist(ctx context.Context, id string) (*responses.Subso
 	}
 	visible := slice.Filter(pls.MediaFiles(), func(mf model.MediaFile) bool { return !mf.Hidden })
 	response.Playlist.Entry = slice.MapWithArg(visible, ctx, childFromMediaFile)
+	response.Playlist.SongCount = int32(len(visible))
+	var duration float32
+	for _, mf := range visible {
+		duration += mf.Duration
+	}
+	response.Playlist.Duration = int32(duration)
 	return response, nil
 }
 
@@ -114,6 +120,14 @@ func (api *Router) UpdatePlaylist(r *http.Request) (*responses.Subsonic, error) 
 	}
 	log.Trace(r, fmt.Sprintf("-- Adding: '%v'", songsToAdd))
 	log.Trace(r, fmt.Sprintf("-- Removing: '%v'", songIndexesToRemove))
+
+	if len(songIndexesToRemove) > 0 {
+		pls, err := api.playlists.GetWithTracks(r.Context(), playlistId)
+		if err != nil {
+			return nil, err
+		}
+		songIndexesToRemove = visibleIndexesToFull(pls.MediaFiles(), songIndexesToRemove)
+	}
 
 	err = api.playlists.Update(r.Context(), playlistId, plsName, comment, public, songsToAdd, songIndexesToRemove)
 	if errors.Is(err, model.ErrNotAuthorized) {
