@@ -1,6 +1,8 @@
 package persistence
 
 import (
+	"fmt"
+
 	. "github.com/Masterminds/squirrel"
 	"github.com/navidrome/navidrome/model"
 )
@@ -12,7 +14,7 @@ type includeHiddenMarker struct{}
 func (includeHiddenMarker) ToSql() (string, []any, error) { return "1=1", nil, nil }
 
 func includeHiddenFilter(_ string, value any) Sqlizer {
-	if v, ok := value.(string); ok && v == "true" {
+	if fmt.Sprint(value) == "true" {
 		return includeHiddenMarker{}
 	}
 	return nil
@@ -32,16 +34,26 @@ func hasIncludeHidden(f Sqlizer) bool {
 	return false
 }
 
-// applyHidden excludes hidden rows from user-facing queries, unless the query carries an
-// include_hidden filter. Headless contexts (scanner) always see every row.
+// applyHidden excludes hidden rows from queries of the repository's own table.
 func (r sqlRepository) applyHidden(sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
-	if loggedUser(r.ctx).ID == invalidUserId {
+	return r.applyHiddenFor(r.tableName, sq, options...)
+}
+
+// applyHiddenFor excludes hidden rows of table from queries of client requests (contexts marked by
+// model.WithHideHidden), unless the query carries an include_hidden filter. Other contexts, such
+// as the scanner's, see every row. A song is hidden by its own flag or by its album's.
+func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
+	if !model.HideHidden(r.ctx) {
 		return sq
 	}
 	if len(options) > 0 && hasIncludeHidden(options[0].Filters) {
 		return sq
 	}
-	return sq.Where(Eq{r.tableName + ".hidden": false})
+	sq = sq.Where(Eq{table + ".hidden": false})
+	if table == "media_file" {
+		sq = sq.Where(Expr("media_file.album_id NOT IN (SELECT id FROM album WHERE hidden = true)"))
+	}
+	return sq
 }
 
 func (r *mediaFileRepository) SetHidden(hidden bool, ids ...string) error {
@@ -49,11 +61,7 @@ func (r *mediaFileRepository) SetHidden(hidden bool, ids ...string) error {
 	return err
 }
 
-// SetHidden also applies the flag to the tracks of each album.
 func (r *albumRepository) SetHidden(hidden bool, ids ...string) error {
-	if _, err := r.executeSQL(Update(r.tableName).Set("hidden", hidden).Where(Eq{"id": ids})); err != nil {
-		return err
-	}
-	_, err := r.executeSQL(Update("media_file").Set("hidden", hidden).Where(Eq{"album_id": ids}))
+	_, err := r.executeSQL(Update(r.tableName).Set("hidden", hidden).Where(Eq{"id": ids}))
 	return err
 }

@@ -20,7 +20,7 @@ var _ = Describe("hidden flag", func() {
 	)
 
 	BeforeEach(func() {
-		ctx = request.WithUser(GinkgoT().Context(), model.User{ID: "userid", UserName: "johndoe"})
+		ctx = model.WithHideHidden(request.WithUser(GinkgoT().Context(), model.User{ID: "userid", UserName: "johndoe"}))
 		albumRepo = NewAlbumRepository(ctx, GetDBXBuilder()).(*albumRepository)
 		mfRepo = NewMediaFileRepository(ctx, GetDBXBuilder()).(*mediaFileRepository)
 		Expect(albumRepo.Put(&model.Album{ID: hidAlbum, LibraryID: 1, Name: "Hide Me"})).To(Succeed())
@@ -83,8 +83,38 @@ var _ = Describe("hidden flag", func() {
 		Expect(a.Hidden).To(BeTrue())
 	})
 
-	It("does not hide anything from headless contexts", func() {
+	It("keeps a song hidden on its own when its album is unhidden", func() {
+		Expect(mfRepo.SetHidden(true, hidSong)).To(Succeed())
 		Expect(albumRepo.SetHidden(true, hidAlbum)).To(Succeed())
-		Expect(albumIDs(GinkgoT().Context())).To(ContainElement(hidAlbum))
+		Expect(albumRepo.SetHidden(false, hidAlbum)).To(Succeed())
+		Expect(songIDs(ctx)).ToNot(ContainElement(hidSong))
+	})
+
+	It("keeps the hidden flag when the scanner updates a track", func() {
+		Expect(mfRepo.SetHidden(true, hidSong)).To(Succeed())
+		Expect(mfRepo.Put(&model.MediaFile{ID: hidSong, LibraryID: 1, AlbumID: hidAlbum, Path: "hidden/1.mp3", Title: "Renamed"})).To(Succeed())
+		mf, err := mfRepo.Get(hidSong)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(mf.Hidden).To(BeTrue())
+	})
+
+	It("does not filter contexts that are not marked, such as an admin scanner", func() {
+		Expect(albumRepo.SetHidden(true, hidAlbum)).To(Succeed())
+		Expect(mfRepo.SetHidden(true, hidSong)).To(Succeed())
+		c := request.WithUser(GinkgoT().Context(), model.User{ID: "admin", IsAdmin: true})
+		Expect(albumIDs(c)).To(ContainElement(hidAlbum))
+		Expect(songIDs(c)).To(ContainElement(hidSong))
+	})
+
+	It("excludes hidden rows from search, random and counts", func() {
+		Expect(mfRepo.SetHidden(true, hidSong)).To(Succeed())
+		found, err := mfRepo.Search("Hide Song", model.QueryOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(found).To(BeEmpty())
+		random, err := mfRepo.GetRandom(model.QueryOptions{Filters: squirrel.Eq{"media_file.id": hidSong}})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(random).To(BeEmpty())
+		n, _ := mfRepo.CountAll(model.QueryOptions{Filters: squirrel.Eq{"media_file.id": hidSong}})
+		Expect(n).To(BeZero())
 	})
 })

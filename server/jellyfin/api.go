@@ -104,6 +104,7 @@ func (api *Router) routes() http.Handler {
 
 	inner.Group(func(r chi.Router) {
 		r.Use(api.authenticate)
+		r.Use(server.FilterHidden)
 		// Register/refresh the calling device as a player on every authenticated request, like
 		// Subsonic's getPlayer, so Jellyfin clients show up in the players list (and scrobbling has a
 		// player) even before the first playback report.

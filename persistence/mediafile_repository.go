@@ -273,7 +273,7 @@ func (r *mediaFileRepository) GetRandom(options ...model.QueryOptions) (model.Me
 
 	// Re-shuffle in Phase 2: `WHERE rowid IN (...)` returns rows in ascending rowid order, not
 	// the random order from Phase 1. Sorting only the (<=Max) hydrated rows is negligible.
-	sq := r.selectMediaFile().Where(Eq{"media_file.rowid": rowids}).OrderBy("random()")
+	sq := r.selectMediaFile(model.QueryOptions{Filters: includeHiddenMarker{}}).Where(Eq{"media_file.rowid": rowids}).OrderBy("random()")
 	var res dbMediaFiles
 	if err := r.queryAll(sq, &res); err != nil {
 		return nil, err
@@ -317,7 +317,8 @@ func (r *mediaFileRepository) GetCursor(options ...model.QueryOptions) (model.Me
 	return wrapMediaFileCursor(cursor), nil
 }
 
-// getAllIDs returns the IDs of GetAll's row set, skipping its wide column projection.
+// getAllIDs returns the IDs of GetAll's row set, skipping its wide column projection. It does not
+// apply the hidden filter: its callers fetch the rows through GetAll, which does.
 func (r *mediaFileRepository) getAllIDs(options ...model.QueryOptions) ([]string, error) {
 	sq := r.applyLibraryFilter(r.newSelect(options...).Columns("media_file.id"))
 	if filtersNeedAnnotation(sq) {
