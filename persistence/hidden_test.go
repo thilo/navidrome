@@ -69,13 +69,6 @@ var _ = Describe("hidden flag", func() {
 		Expect(albumIDs(ctx)).To(ContainElement(hidAlbum))
 	})
 
-	It("includes hidden rows with the context flag", func() {
-		Expect(albumRepo.SetHidden(true, hidAlbum)).To(Succeed())
-		c := model.WithIncludeHidden(ctx)
-		Expect(albumIDs(c)).To(ContainElement(hidAlbum))
-		Expect(songIDs(c)).To(ContainElement(hidSong))
-	})
-
 	It("includes hidden rows with the include_hidden filter", func() {
 		Expect(albumRepo.SetHidden(true, hidAlbum)).To(Succeed())
 		opts := model.QueryOptions{Filters: squirrel.And{includeHiddenFilter("include_hidden", "true")}}

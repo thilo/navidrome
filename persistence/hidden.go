@@ -32,11 +32,10 @@ func hasIncludeHidden(f Sqlizer) bool {
 	return false
 }
 
-// applyHidden excludes hidden rows from user-facing queries, unless the request opted in through
-// the context (Subsonic includeHidden) or an include_hidden filter. Headless contexts (scanner)
-// always see every row.
+// applyHidden excludes hidden rows from user-facing queries, unless the query carries an
+// include_hidden filter. Headless contexts (scanner) always see every row.
 func (r sqlRepository) applyHidden(sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
-	if model.IncludeHidden(r.ctx) || loggedUser(r.ctx).ID == invalidUserId {
+	if loggedUser(r.ctx).ID == invalidUserId {
 		return sq
 	}
 	if len(options) > 0 && hasIncludeHidden(options[0].Filters) {

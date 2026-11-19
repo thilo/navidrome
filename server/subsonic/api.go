@@ -100,7 +100,6 @@ func (api *Router) routes() http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(checkRequiredParameters)
 		r.Use(authenticate(api.ds))
-		r.Use(includeHiddenParam)
 		r.Use(server.UpdateLastAccessMiddleware(api.ds))
 
 		// Subsonic endpoints, grouped by controller
