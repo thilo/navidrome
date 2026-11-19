@@ -286,13 +286,12 @@ const SongDatagridBody = ({
       if (discNumber !== undefined) {
         idsToPlay = ids.filter((id) => data[id].discNumber === discNumber)
       }
-      const visible = playableIds(data, idsToPlay)
+      // The songs of a hidden album play when the album's disc is played directly.
+      const keep = idsToPlay.filter((id) => data[id].albumHidden)
       dispatch(
         playTracks(
           data,
-          (visible.length ? visible : idsToPlay)?.filter(
-            (id) => !data[id].missing,
-          ),
+          playableIds(data, idsToPlay, keep).filter((id) => !data[id].missing),
         ),
       )
     },
