@@ -5,9 +5,8 @@ Songs and albums carry a `hidden` flag. Hidden items are excluded from album and
 flag to its tracks too; unhiding clears it. A track added to a hidden album by a later scan is
 visible until the album is hidden again. Queries without a logged-in user (scanner) see everything.
 
-Opt-in:
-- Native API / UI: filter `include_hidden=true`.
-- Subsonic: `includeHidden=true` query parameter.
+Opt-in: native API filter `include_hidden=true` (the UI's Include Hidden filter). Subsonic has no
+opt-in, so hidden items never appear there.
 
 Set the flag: `PUT /api/song/{id}/hidden` or `PUT /api/album/{id}/hidden` with `{"hidden": true}`.
 
@@ -16,11 +15,10 @@ Not covered: playlist track listings and artist counters do not filter hidden it
 ## New files (no rebase conflicts expected)
 
 - `db/migrations/20261119000000_add_hidden_flag.sql`
-- `model/hidden.go`: context opt-in and `HiddenSetter`
+- `model/hidden.go`: `HiddenSetter`
 - `persistence/hidden.go`, `persistence/hidden_test.go`: predicate, filter, `SetHidden`
 - `server/nativeapi/hidden.go`: PUT routes
-- `server/subsonic/hidden.go`: `includeHidden` middleware
-- `ui/src/common/HideButton.jsx`, `ui/src/common/HideButton.test.jsx`, `ui/src/common/useToggleHidden.jsx`
+- `ui/src/common/HiddenOverlay.jsx`, `ui/src/common/HideButton.jsx`, `ui/src/common/HideButton.test.jsx`, `ui/src/common/useToggleHidden.jsx`
 
 ## Edits to upstream files (rebase checklist)
 
@@ -34,7 +32,8 @@ Not covered: playlist track listings and artist counters do not filter hidden it
   - `selectMediaFile`, `CountAll`, `GetRandom` (first pass): wrap with `applyHidden`;
   - `Get`: same marker as above.
 - `server/nativeapi/native_api.go`: `api.addHiddenRoute(r)`.
-- `server/subsonic/api.go`: `r.Use(includeHiddenParam)` after `authenticate`.
+- `ui/src/common/Artwork.jsx`: mount `HiddenOverlay` when `record.hidden`.
+- `ui/src/album/AlbumGridView.jsx`, `ui/src/album/AlbumTableView.jsx`, `ui/src/common/SongDatagrid.jsx`: dim hidden items with the missing-item class.
 - `ui/src/common/index.js`: export `HideButton`.
 - `ui/src/common/SongContextMenu.jsx`: import and call `useToggleHidden`, add `hide` menu option before `share`.
 - `ui/src/common/ContextMenus.jsx`: mount `HideButton` for albums after `LoveButton`.

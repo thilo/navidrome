@@ -232,7 +232,7 @@ export const SongDatagridRow = ({
   const computedClasses = clsx(
     className,
     classes.row,
-    record.missing && classes.missingRow,
+    (record.missing || record.hidden) && classes.missingRow,
   )
   const childCount = fields.length
   return (

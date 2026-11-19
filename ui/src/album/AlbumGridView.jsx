@@ -161,7 +161,7 @@ const AlbumGridTile = ({ showArtist, record, basePath, ...props }) => {
   }
   const computedClasses = clsx(
     classes.albumContainer,
-    record.missing && classes.missingAlbum,
+    (record.missing || record.hidden) && classes.missingAlbum,
   )
   return (
     <div className={computedClasses}>

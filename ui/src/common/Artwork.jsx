@@ -6,6 +6,7 @@ import config from '../config'
 import subsonic from '../subsonic'
 import { useImageUrl } from './useImageUrl'
 import { ThumbHashCanvas } from './ThumbHashCanvas'
+import { HiddenOverlay } from './HiddenOverlay'
 
 // Drives both the CSS transition and the timer that retires the placeholder, so they cannot drift.
 const fadeMs = 150
@@ -112,6 +113,7 @@ export const Artwork = ({
           onLoad={handleLoad}
         />
       )}
+      {record.hidden && <HiddenOverlay />}
     </div>
   )
 }
