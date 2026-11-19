@@ -157,4 +157,15 @@ var _ = Describe("hidden flag", func() {
 		n, _ := repo.CountAll(model.QueryOptions{Filters: squirrel.Eq{"media_file.id": hidSong}})
 		Expect(n).To(BeZero())
 	})
+
+	It("keeps a hidden song in the saved play queue", func() {
+		hide(ctxA, true, songSetter, hidSong)
+		repo := NewPlayQueueRepository(ctxA, GetDBXBuilder())
+		Expect(repo.Store(&model.PlayQueue{UserID: adminUser.ID, Items: model.MediaFiles{{ID: hidSong}}})).To(Succeed())
+		DeferCleanup(func() { _ = repo.Clear(adminUser.ID) })
+		q, err := repo.RetrieveWithMediaFiles(adminUser.ID)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(q.Items).To(HaveLen(1))
+		Expect(q.Items[0].ID).To(Equal(hidSong))
+	})
 })

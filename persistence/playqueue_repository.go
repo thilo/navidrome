@@ -144,7 +144,8 @@ func (r *playQueueRepository) loadTracks(tracks model.MediaFiles) model.MediaFil
 
 	// Break the list in chunks, up to 500 items, to avoid hitting SQLITE_MAX_VARIABLE_NUMBER limit
 	for chunk := range slice.CollectChunks(ids, 500) {
-		idsFilter := Eq{"media_file.id": chunk}
+		// Hidden tracks stay in the saved queue and bookmarks: a hidden song or album can be played directly.
+		idsFilter := And{Eq{"media_file.id": chunk}, model.IncludeHiddenFilter{}}
 		tracks, err := mfRepo.GetAll(model.QueryOptions{Filters: idsFilter})
 		if err != nil {
 			u := loggedUser(r.ctx)
