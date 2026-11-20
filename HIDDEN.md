@@ -38,8 +38,6 @@ Not covered:
 - `db/migrations/20261120000000_add_annotation_hidden.go`: adds `annotation.hidden` and drops the
   `hidden` columns earlier builds created on `album` and `media_file`; idempotent, tested for each
   earlier state in `db/hidden_migration_test.go`. Never reuse or change a version a database may have run.
-  Upstream migrations dated before it that a database has not run are reported as missing by goose,
-  so check the dates of new upstream migrations when rebasing.
 - `model/hidden.go`: context mark, `IncludeHiddenFilter`, `HiddenSetter`
 - `persistence/hidden.go`, `persistence/hidden_test.go`: predicate, filter, `SetHidden`
 - `scanner/scanner_hidden_test.go`: scans with a hidden track
@@ -68,6 +66,8 @@ Not covered:
 - `persistence/playqueue_repository.go`: `loadTracks` adds `model.IncludeHiddenFilter{}`.
 - `persistence/playlist_track_repository.go`: `toModels` calls `withAlbumHidden`.
 - `persistence/smart_playlist_repository.go`: `applyHiddenFor("media_file", ...)` on the count and select queries.
+- `db/db.go`: `goose.WithAllowMissing()` on `UpContext`, so upstream migrations dated before the
+  fork's still run on databases that ran it (upstream migrations do not touch `annotation.hidden`).
 - `server/nativeapi/native_api.go`: `api.addHiddenRoute(r)` and `r.Use(server.FilterHidden)`.
 - `server/nativeapi/missing.go`: the missing files listing sets `include_hidden`.
 - `core/maintenance.go`: `getAffectedAlbumIDs` adds `model.IncludeHiddenFilter{}`.
@@ -91,3 +91,11 @@ Not covered:
 go test -tags netgo,sqlite_fts5 ./persistence/... ./server/... ./model/... ./scanner/... ./core/... ./db/...
 cd ui && npm run lint && npm test && npm run build
 ```
+
+## Merging a newer upstream
+
+- The new Go files (`persistence/hidden.go`, `server/nativeapi/hidden.go`, `server/subsonic/hidden.go`
+  and their tests) must adopt the per-call context signature of upstream refactor #6149
+  (repositories take the context on every call).
+- Run the migration test (`db/hidden_migration_test.go`) and check that the edits listed above still
+  apply.
