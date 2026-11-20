@@ -34,15 +34,25 @@ func (r sqlRepository) applyHidden(sq SelectBuilder, options ...model.QueryOptio
 	return r.applyHiddenFor(r.tableName, sq, options...)
 }
 
-// applyHiddenFor excludes from queries of table the rows the logged-in user has hidden, for client
-// requests (contexts marked by model.WithHideHidden) without an include_hidden filter. Other
-// contexts, such as the scanner's, see every row. A song is hidden by its own flag or its album's.
-func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
+// hiddenUser returns the ID of the user whose hidden items to exclude, and false when the query
+// is not filtered: other contexts than client requests (model.WithHideHidden), such as the
+// scanner's, and queries with an include_hidden filter.
+func (r sqlRepository) hiddenUser(options []model.QueryOptions) (string, bool) {
 	userID := loggedUser(r.ctx).ID
 	if !model.HideHidden(r.ctx) || userID == invalidUserId {
-		return sq
+		return "", false
 	}
 	if len(options) > 0 && hasIncludeHidden(options[0].Filters) {
+		return "", false
+	}
+	return userID, true
+}
+
+// applyHiddenFor excludes from queries of table the rows the logged-in user has hidden. A song is
+// hidden by its own flag or its album's.
+func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
+	userID, ok := r.hiddenUser(options)
+	if !ok {
 		return sq
 	}
 	if table == "media_file" {
@@ -56,6 +66,17 @@ func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ..
 	// album: the only other table
 	return sq.Where(Expr("NOT EXISTS (SELECT 1 FROM annotation ah WHERE ah.user_id = ? AND ah.hidden"+
 		" AND ah.item_type = 'album' AND ah.item_id = album.id) AND NOT "+allSongsHiddenSQL, userID, userID))
+}
+
+// applyHiddenArtists is applyHidden for artist queries grouped by artist. The condition is in
+// HAVING, so every library_artist row still feeds the stats of the artist, and the artist stays
+// listed when any of its rows passes.
+func (r sqlRepository) applyHiddenArtists(sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
+	userID, ok := r.hiddenUser(options)
+	if !ok {
+		return sq
+	}
+	return sq.Having(Expr("max(NOT "+artistAllAlbumsHiddenSQL+") = 1", userID, userID))
 }
 
 // allSongsHiddenSQL is true for an album that has songs, none of them visible to the user (one

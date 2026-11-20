@@ -300,6 +300,13 @@ var _ = Describe("hidden flag", func() {
 					Expect(err).ToNot(HaveOccurred())
 					return n
 				}
+				setStats := func(libID int, stats string) {
+					_, err := albumRepo.executeSQL(squirrel.Update("library_artist").Set("stats", stats).
+						Where(squirrel.Eq{"artist_id": artistID, "library_id": libID}))
+					Expect(err).ToNot(HaveOccurred())
+				}
+				setStats(1, `{"total":{"a":3,"m":3,"s":1}}`)
+				setStats(lib.ID, `{"total":{"a":1,"m":1,"s":1}}`)
 				hide(asUser(onlyLib1), true, albumSetter, hidAlbum)
 				hide(asUser(both), true, albumSetter, hidAlbum)
 			})
@@ -312,6 +319,14 @@ var _ = Describe("hidden flag", func() {
 			It("stays visible for a user who also sees a library with a visible album", func() {
 				Expect(artistIDs(asUser(both))).To(ContainElement(artistID))
 				Expect(count(asUser(both))).To(Equal(int64(1)))
+			})
+
+			It("keeps the counts of all its libraries, hidden albums included", func() {
+				artists, err := NewArtistRepository(asUser(both), GetDBXBuilder()).GetAll(model.QueryOptions{Filters: squirrel.Eq{"artist.id": artistID}})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(artists).To(HaveLen(1))
+				Expect(artists[0].AlbumCount).To(Equal(4))
+				Expect(artists[0].SongCount).To(Equal(4))
 			})
 
 			It("is hidden when the library filter selects the library with hidden albums", func() {

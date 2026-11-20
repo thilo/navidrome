@@ -210,7 +210,7 @@ func (r *artistRepository) selectArtist(options ...model.QueryOptions) SelectBui
 	query := r.newSelect(options...).Columns("artist.*",
 		"JSON_GROUP_OBJECT(library_artist.library_id, JSONB(library_artist.stats)) as library_stats_json")
 
-	query = r.applyHidden(r.applyLibraryFilterToArtistQuery(query), options...)
+	query = r.applyHiddenArtists(r.applyLibraryFilterToArtistQuery(query), options...)
 	query = query.GroupBy("artist.id")
 	return r.withAnnotation(query, "artist.id")
 }
@@ -282,7 +282,7 @@ func (r *artistRepository) GetAll(options ...model.QueryOptions) (model.Artists,
 // getAllIDs returns just the artist IDs for the same row set as GetAll, skipping the
 // heavy stats columns and JSON post-processing.
 func (r *artistRepository) getAllIDs(options ...model.QueryOptions) ([]string, error) {
-	sq := r.applyHidden(r.applyLibraryFilterToArtistQuery(r.newSelect(options...).Columns("artist.id")), options...).GroupBy("artist.id")
+	sq := r.applyHiddenArtists(r.applyLibraryFilterToArtistQuery(r.newSelect(options...).Columns("artist.id")), options...).GroupBy("artist.id")
 	if filtersNeedAnnotation(sq) {
 		sq = r.withAnnotation(sq, "artist.id")
 	}
