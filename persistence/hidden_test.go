@@ -349,4 +349,80 @@ var _ = Describe("hidden flag", func() {
 			Expect(artistIDs(ctxA)).To(ContainElement(artistID))
 		})
 	})
+
+	Describe("search pages", func() {
+		const prefix = "page-"
+		ids := []string{prefix + "1", prefix + "2", prefix + "3", prefix + "4"}
+		artistIDsOf := []string{"page-artist-1", "page-artist-2", "page-artist-3", "page-artist-4"}
+		titles := func(mfs model.MediaFiles) []string {
+			res := []string{}
+			for _, m := range mfs {
+				res = append(res, m.ID)
+			}
+			return res
+		}
+
+		BeforeEach(func() {
+			for i, id := range ids {
+				Expect(NewArtistRepository(ctxA, GetDBXBuilder()).Put(&model.Artist{ID: artistIDsOf[i], Name: "Page " + artistIDsOf[i]})).To(Succeed())
+				Expect(albumRepo.Put(&model.Album{ID: id, LibraryID: 1, Name: "Page " + id,
+					Participants: model.Participants{model.RoleAlbumArtist: {{Artist: model.Artist{ID: artistIDsOf[i], Name: "Page " + artistIDsOf[i]}}}}})).To(Succeed())
+				Expect(mfRepo.Put(&model.MediaFile{ID: id, LibraryID: 1, AlbumID: id, Path: "page/" + id + ".mp3", Title: "Page " + id})).To(Succeed())
+				_, err := albumRepo.executeSQL(squirrel.Insert("library_artist").Columns("library_id", "artist_id").Values(1, artistIDsOf[i]))
+				Expect(err).ToNot(HaveOccurred())
+			}
+			DeferCleanup(func() {
+				_, _ = albumRepo.executeSQL(squirrel.Delete("annotation").Where(squirrel.Eq{"item_id": ids}))
+				_, _ = albumRepo.executeSQL(squirrel.Delete("album_artists").Where(squirrel.Eq{"artist_id": artistIDsOf}))
+				_, _ = albumRepo.executeSQL(squirrel.Delete("library_artist").Where(squirrel.Eq{"artist_id": artistIDsOf}))
+				_, _ = albumRepo.executeSQL(squirrel.Delete("artist").Where(squirrel.Eq{"id": artistIDsOf}))
+				_, _ = albumRepo.executeSQL(squirrel.Delete("media_file").Where(squirrel.Eq{"id": ids}))
+				_, _ = albumRepo.executeSQL(squirrel.Delete("album").Where(squirrel.Eq{"id": ids}))
+			})
+			// The first two of each kind in natural order are hidden.
+			hide(ctxA, true, albumSetter, ids[0])
+			hide(ctxA, true, albumSetter, ids[1])
+		})
+
+		It("fills a page of songs after skipping hidden ones, and honors the offset", func() {
+			repo := NewMediaFileRepository(ctxA, GetDBXBuilder())
+			opts := model.QueryOptions{Max: 2, Filters: squirrel.Eq{"media_file.id": ids}}
+			found, err := repo.Search("", opts)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(titles(found)).To(ConsistOf(ids[2], ids[3]))
+			opts = model.QueryOptions{Max: 1, Offset: 1, Filters: squirrel.Eq{"media_file.id": ids}}
+			found, err = repo.Search("", opts)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(titles(found)).To(Equal([]string{ids[3]}))
+		})
+
+		It("fills a page of albums after skipping hidden ones, and honors the offset", func() {
+			repo := NewAlbumRepository(ctxA, GetDBXBuilder())
+			found, err := repo.Search("", model.QueryOptions{Max: 2, Filters: squirrel.Eq{"album.id": ids}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(found).To(HaveLen(2))
+			found, err = repo.Search("", model.QueryOptions{Max: 1, Offset: 1, Filters: squirrel.Eq{"album.id": ids}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(found).To(HaveLen(1))
+			Expect(found[0].ID).To(Equal(ids[3]))
+		})
+
+		It("fills a page of artists after skipping hidden ones, and honors the offset", func() {
+			repo := NewArtistRepository(ctxA, GetDBXBuilder())
+			found, err := repo.Search("", model.QueryOptions{Max: 2, Filters: squirrel.Eq{"artist.id": artistIDsOf}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(found).To(HaveLen(2))
+			found, err = repo.Search("", model.QueryOptions{Max: 1, Offset: 1, Filters: squirrel.Eq{"artist.id": artistIDsOf}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(found).To(HaveLen(1))
+			Expect(found[0].ID).To(Equal(artistIDsOf[3]))
+		})
+
+		It("fills a page of a text search", func() {
+			repo := NewMediaFileRepository(ctxA, GetDBXBuilder())
+			found, err := repo.Search("Page", model.QueryOptions{Max: 2, Filters: squirrel.Eq{"media_file.id": ids}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(titles(found)).To(ConsistOf(ids[2], ids[3]))
+		})
+	})
 })

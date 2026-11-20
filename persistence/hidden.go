@@ -79,6 +79,29 @@ func (r sqlRepository) applyHiddenArtists(sq SelectBuilder, options ...model.Que
 	return sq.Having(Expr("max(NOT "+artistAllAlbumsHiddenSQL+") = 1", userID, userID))
 }
 
+// applyHiddenRowids applies the hidden rule to Phase 1 of a search, which picks the rowid page: a
+// page picked before the rule would lose hidden rows afterwards and come back short. Artists are
+// judged over the libraries the user can access, as the grouped artist query is.
+func (r sqlRepository) applyHiddenRowids(sq SelectBuilder, options model.QueryOptions) SelectBuilder {
+	if r.tableName != "artist" {
+		return r.applyHiddenFor(r.tableName, sq, options)
+	}
+	userID, ok := r.hiddenUser([]model.QueryOptions{options})
+	if !ok {
+		return sq
+	}
+	var args []any
+	libraries := ""
+	if user := loggedUser(r.ctx); !user.IsAdmin {
+		libraries = " AND library_artist.library_id IN (SELECT library_id FROM user_library WHERE user_id = ?)"
+		args = append(args, user.ID)
+	}
+	args = append(args, userID, userID)
+	// LIMIT 1 keeps SQLite from flattening the EXISTS into a fan-out join (see artistLibraryFilter).
+	return sq.Where(Expr("EXISTS (SELECT 1 FROM library_artist WHERE library_artist.artist_id = artist.id"+
+		libraries+" AND NOT "+artistAllAlbumsHiddenSQL+" LIMIT 1)", args...))
+}
+
 // allSongsHiddenSQL is true for an album that has songs, none of them visible to the user (one
 // argument: the user ID). Such an album counts as hidden.
 const allSongsHiddenSQL = "(EXISTS (SELECT 1 FROM media_file ms WHERE ms.album_id = album.id)" +

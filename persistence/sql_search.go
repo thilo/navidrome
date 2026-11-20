@@ -105,6 +105,7 @@ func (r sqlRepository) executeTwoPhase(sq SelectBuilder, results any, rowidCore 
 	} else {
 		rowidQuery = r.applyLibraryFilter(rowidQuery)
 	}
+	rowidQuery = r.applyHiddenRowids(rowidQuery, options)
 	if options.Filters != nil {
 		rowidQuery = rowidQuery.Where(options.Filters)
 	}
