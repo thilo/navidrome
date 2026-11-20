@@ -50,12 +50,9 @@ func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ..
 			" AND ((ah.item_type = 'media_file' AND ah.item_id = media_file.id)"+
 			" OR (ah.item_type = 'album' AND ah.item_id = media_file.album_id)))", userID))
 	}
-	sq = sq.Where(Expr("NOT EXISTS (SELECT 1 FROM annotation ah WHERE ah.user_id = ? AND ah.hidden"+
-		" AND ah.item_type = ? AND ah.item_id = "+table+".id)", userID, table))
-	if table == "album" {
-		sq = sq.Where(Expr("NOT "+allSongsHiddenSQL, userID))
-	}
-	return sq
+	// album: the only other table
+	return sq.Where(Expr("NOT EXISTS (SELECT 1 FROM annotation ah WHERE ah.user_id = ? AND ah.hidden"+
+		" AND ah.item_type = 'album' AND ah.item_id = album.id) AND NOT "+allSongsHiddenSQL, userID, userID))
 }
 
 // allSongsHiddenSQL is true for an album that has songs, none of them visible to the user (one
@@ -100,20 +97,15 @@ func (r sqlRepository) SetHidden(hidden bool, ids ...string) error {
 func (r *albumRepository) SetHidden(hidden bool, ids ...string) error {
 	if !hidden {
 		userID := loggedUser(r.ctx).ID
-		for _, id := range ids {
-			var res struct{ N int }
-			sq := Select("count(*) AS n").From("album").Where(Eq{"album.id": id}).Where(Expr(allSongsHiddenSQL, userID))
-			if err := r.queryOne(sq, &res); err != nil {
-				return err
-			}
-			if res.N == 0 {
-				continue
-			}
-			upd := Update("annotation").Set("hidden", false).Where(Eq{"user_id": userID, "item_type": "media_file"}).
-				Where(Expr("item_id IN (SELECT id FROM media_file WHERE album_id = ?)", id))
-			if _, err := r.executeSQL(upd); err != nil {
-				return err
-			}
+		songs, args, err := Select("mf.id").From("media_file mf").Join("album ON album.id = mf.album_id").
+			Where(Eq{"album.id": ids}).Where(Expr(allSongsHiddenSQL, userID)).ToSql()
+		if err != nil {
+			return err
+		}
+		upd := Update("annotation").Set("hidden", false).Where(Eq{"user_id": userID, "item_type": "media_file"}).
+			Where(Expr("item_id IN ("+songs+")", args...))
+		if _, err := r.executeSQL(upd); err != nil {
+			return err
 		}
 	}
 	return r.sqlRepository.SetHidden(hidden, ids...)
