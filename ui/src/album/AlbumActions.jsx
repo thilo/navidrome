@@ -26,7 +26,7 @@ import {
   openShareMenu,
 } from '../actions'
 import { formatBytes } from '../utils'
-import { playableIds } from '../common/skipHidden'
+import { albumPlayIds } from '../common/skipHidden'
 import config from '../config'
 import { RefreshMetadataButton, ToggleFieldsMenu } from '../common'
 
@@ -57,7 +57,7 @@ const AlbumActions = ({
   const isDesktop = useMediaQuery((theme) => theme.breakpoints.up('md'))
   const isNotSmall = useMediaQuery((theme) => theme.breakpoints.up('sm'))
 
-  const playIds = record?.hidden ? ids : playableIds(data, ids)
+  const playIds = albumPlayIds(data, ids, ids)
 
   const handlePlay = React.useCallback(() => {
     dispatch(playTracks(data, playIds))

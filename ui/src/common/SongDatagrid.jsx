@@ -26,7 +26,7 @@ import { useDrag } from 'react-dnd'
 import Lightbox from 'react-image-lightbox'
 import 'react-image-lightbox/style.css'
 import { playTracks } from '../actions'
-import { discPlayIds } from './skipHidden'
+import { albumPlayIds } from './skipHidden'
 import subsonic from '../subsonic'
 import { AlbumContextMenu } from '../common'
 import { DraggableTypes } from '../consts'
@@ -289,7 +289,7 @@ const SongDatagridBody = ({
       dispatch(
         playTracks(
           data,
-          discPlayIds(data, ids, idsToPlay).filter((id) => !data[id].missing),
+          albumPlayIds(data, ids, idsToPlay).filter((id) => !data[id].missing),
         ),
       )
     },

@@ -5,12 +5,13 @@
 export const playableIds = (data, ids, keep = []) =>
   ids.filter((id) => keep.includes(id) || !data[id]?.hidden)
 
-// Songs of a disc played directly: a hidden album (flagged itself, or with every song hidden)
-// plays its disc, any other album skips the hidden songs. albumIds holds every song of the album.
-export const discPlayIds = (data, albumIds, discIds) => {
+// Ids to play out of playIds, songs of the album whose songs are albumIds. A hidden album (flagged
+// itself, or with every song hidden) plays them all; any other album skips the hidden songs, except
+// those in keep.
+export const albumPlayIds = (data, albumIds, playIds, keep = []) => {
   const albumHidden =
     albumIds.length > 0 && albumIds.every((id) => data[id]?.hidden)
-  return playableIds(data, discIds, albumHidden ? discIds : [])
+  return playableIds(data, playIds, albumHidden ? playIds : keep)
 }
 
 // Song query filter that makes the server return the songs of a hidden album.

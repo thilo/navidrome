@@ -14,7 +14,7 @@ import { Card, useMediaQuery } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
 import FavoriteBorderIcon from '@material-ui/icons/FavoriteBorder'
 import { playTracks } from '../actions'
-import { playableIds } from '../common/skipHidden'
+import { albumPlayIds } from '../common/skipHidden'
 import {
   ArtistLinkField,
   DateField,
@@ -187,13 +187,7 @@ const AlbumSongs = (props) => {
           </BulkActionsToolbar>
           <SongDatagrid
             rowClick={(id) =>
-              dispatch(
-                playTracks(
-                  data,
-                  props.album?.hidden ? ids : playableIds(data, ids, [id]),
-                  id,
-                ),
-              )
+              dispatch(playTracks(data, albumPlayIds(data, ids, ids, [id]), id))
             }
             {...props}
             hasBulkActions={true}

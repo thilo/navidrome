@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { playableIds, hiddenAlbumFilter, discPlayIds } from './skipHidden'
+import { playableIds, hiddenAlbumFilter, albumPlayIds } from './skipHidden'
 
 describe('skipHidden', () => {
   const data = { a: { hidden: false }, b: { hidden: true }, c: {} }
@@ -20,19 +20,29 @@ describe('skipHidden', () => {
     expect(hiddenAlbumFilter(undefined)).toEqual({})
   })
 
-  describe('discPlayIds', () => {
+  describe('albumPlayIds', () => {
     it('plays the disc of an album whose songs are all hidden', () => {
       const d = { a: { hidden: true }, b: { hidden: true } }
-      expect(discPlayIds(d, ['a', 'b'], ['a'])).toEqual(['a'])
+      expect(albumPlayIds(d, ['a', 'b'], ['a'])).toEqual(['a'])
+    })
+
+    it('plays a hidden album from its song list, even a clicked visible one', () => {
+      const d = { a: { hidden: true }, b: { hidden: true } }
+      expect(albumPlayIds(d, ['a', 'b'], ['a', 'b'], ['a'])).toEqual(['a', 'b'])
+    })
+
+    it('keeps the clicked hidden song on a visible album', () => {
+      const d = { a: { hidden: true }, b: {} }
+      expect(albumPlayIds(d, ['a', 'b'], ['a', 'b'], ['a'])).toEqual(['a', 'b'])
     })
 
     it('skips hidden songs on the disc of a visible album', () => {
       const d = { a: { hidden: true }, b: {}, c: {} }
-      expect(discPlayIds(d, ['a', 'b', 'c'], ['a', 'b'])).toEqual(['b'])
+      expect(albumPlayIds(d, ['a', 'b', 'c'], ['a', 'b'])).toEqual(['b'])
     })
 
     it('returns nothing for empty input', () => {
-      expect(discPlayIds({}, [], [])).toEqual([])
+      expect(albumPlayIds({}, [], [])).toEqual([])
     })
   })
 })
