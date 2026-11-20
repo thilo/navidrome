@@ -26,7 +26,7 @@ import { useDrag } from 'react-dnd'
 import Lightbox from 'react-image-lightbox'
 import 'react-image-lightbox/style.css'
 import { playTracks } from '../actions'
-import { playableIds } from './skipHidden'
+import { discPlayIds } from './skipHidden'
 import subsonic from '../subsonic'
 import { AlbumContextMenu } from '../common'
 import { DraggableTypes } from '../consts'
@@ -286,12 +286,10 @@ const SongDatagridBody = ({
       if (discNumber !== undefined) {
         idsToPlay = ids.filter((id) => data[id].discNumber === discNumber)
       }
-      // The songs of a hidden album play when the album's disc is played directly.
-      const keep = idsToPlay.filter((id) => data[id].albumHidden)
       dispatch(
         playTracks(
           data,
-          playableIds(data, idsToPlay, keep).filter((id) => !data[id].missing),
+          discPlayIds(data, ids, idsToPlay).filter((id) => !data[id].missing),
         ),
       )
     },
