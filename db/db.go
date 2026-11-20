@@ -104,7 +104,8 @@ func Init(ctx context.Context) func() {
 		log.Info(ctx, "Upgrading DB Schema to latest version")
 	}
 	goose.SetLogger(&logAdapter{ctx: ctx, silent: schemaEmpty})
-	err = goose.UpContext(ctx, db, migrationsFolder)
+	// Out of order: upstream migrations dated before the fork's must still run (see HIDDEN.md).
+	err = goose.UpContext(ctx, db, migrationsFolder, goose.WithAllowMissing())
 	if err != nil {
 		log.Fatal(ctx, "Failed to apply new migrations", err)
 	}
