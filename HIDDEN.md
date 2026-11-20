@@ -20,6 +20,9 @@ without the mark, such as the scanner's admin context, see every row.
   keep working.
 - `PUT /api/song/{id}/hidden` and `PUT /api/album/{id}/hidden` take `{"hidden": true|false}` and
   write the caller's own flag; unknown IDs return 404.
+- Artist lists and searches (getArtists, getIndexes, search3, native `/api/artist`) leave out an artist
+  that has albums (album artist or artist role) when none is visible to the user; an artist without
+  albums stays, `include_hidden` lifts it, and `Get` by ID still resolves it.
 - Playing: album and playlist play, shuffle, play next and queue skip hidden songs
   (`ui/src/common/skipHidden.js`). A clicked hidden song, and the songs of a hidden album, still
   play. Playlist track listings show hidden songs dimmed.
@@ -29,7 +32,8 @@ without the mark, such as the scanner's admin context, see every row.
 Not covered:
 - Smart playlists store their tracks when refreshed, with the hidden set of the user who triggered
   the refresh; changes show after the next refresh. Subsonic `getPlaylists` counts include hidden songs.
-- Artist album and song counters are computed by the scanner and include hidden items.
+- Artist album and song counters are computed by the scanner and include hidden items, so a
+  partly hidden artist still reports them.
 - Insights and Prometheus counters are unaffected (their contexts are not marked).
 - Only `en.json` has the new strings.
 
@@ -52,6 +56,10 @@ Not covered:
 - `model/annotation.go`: `Hidden` field (`structs:"-"`, so it is not an annotation join column).
 - `model/mediafile.go`: computed `AlbumHidden` field (`structs:"-"`).
 - `persistence/sql_annotations.go`: `withAnnotation` selects the hidden field (`hiddenColumn`).
+- `persistence/artist_repository.go`:
+  - register `include_hidden` in the artist filters (`r.filterMappings[...]` after `registerModel`);
+  - `selectArtist`, `CountAll`, `getAllIDs`: wrap with `applyHidden`;
+  - `Get`: pass `model.IncludeHiddenFilter{}`.
 - `persistence/album_repository.go`:
   - register `include_hidden` filter in `albumFilters`;
   - `selectAlbum`, `CountAll`, `getAllIDs`: wrap with `applyHidden`;
