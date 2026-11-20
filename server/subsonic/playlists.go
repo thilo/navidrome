@@ -56,12 +56,6 @@ func (api *Router) getPlaylist(ctx context.Context, id string) (*responses.Subso
 	}
 	visible := slice.Filter(pls.MediaFiles(), func(mf model.MediaFile) bool { return !mf.Hidden })
 	response.Playlist.Entry = slice.MapWithArg(visible, ctx, childFromMediaFile)
-	response.Playlist.SongCount = int32(len(visible))
-	var duration float32
-	for _, mf := range visible {
-		duration += mf.Duration
-	}
-	response.Playlist.Duration = int32(duration)
 	return response, nil
 }
 
