@@ -29,7 +29,7 @@ import { M3U_MIME_TYPE, REST_URL } from '../consts'
 import PropTypes from 'prop-types'
 import { formatBytes } from '../utils'
 import config from '../config'
-import { playableIds } from '../common/skipHidden'
+import { playableIds, visibleTrackData } from '../common/skipHidden'
 import { ToggleFieldsMenu } from '../common'
 
 const useStyles = makeStyles({
@@ -58,10 +58,7 @@ const PlaylistActions = ({ className, ids, data, record, ...rest }) => {
           filter: { playlist_id: record.id },
         })
         .then((res) => {
-          const data = res.data
-            .filter((r) => !r.hidden)
-            .reduce((acc, curr) => ({ ...acc, [curr.id]: curr }), {})
-          dispatch(action(data))
+          dispatch(action(visibleTrackData(res.data)))
         })
         .catch(() => {
           notify('ra.page.error', 'warning')

@@ -14,6 +14,10 @@ export const albumPlayIds = (data, albumIds, playIds, keep = []) => {
   return playableIds(data, playIds, albumHidden ? playIds : keep)
 }
 
+// Tracks without the hidden ones, as the id-keyed data map the player actions take.
+export const visibleTrackData = (tracks) =>
+  Object.fromEntries(tracks.filter((t) => !t.hidden).map((t) => [t.id, t]))
+
 // Song query filter that makes the server return the songs of a hidden album.
 export const hiddenAlbumFilter = (album) =>
   album?.hidden ? { include_hidden: true } : {}

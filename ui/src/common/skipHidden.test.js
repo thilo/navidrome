@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { playableIds, hiddenAlbumFilter, albumPlayIds } from './skipHidden'
+import {
+  playableIds,
+  hiddenAlbumFilter,
+  albumPlayIds,
+  visibleTrackData,
+} from './skipHidden'
 
 describe('skipHidden', () => {
   const data = { a: { hidden: false }, b: { hidden: true }, c: {} }
@@ -44,5 +49,15 @@ describe('skipHidden', () => {
     it('returns nothing for empty input', () => {
       expect(albumPlayIds({}, [], [])).toEqual([])
     })
+  })
+
+  it('keys the visible playlist tracks by id', () => {
+    const tracks = [
+      { id: '1', hidden: false },
+      { id: '2', hidden: true },
+      { id: '3' },
+    ]
+    expect(Object.keys(visibleTrackData(tracks))).toEqual(['1', '3'])
+    expect(visibleTrackData([])).toEqual({})
   })
 })
