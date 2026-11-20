@@ -75,8 +75,8 @@ func (r sqlRepository) withAnnotation(query SelectBuilder, idField string) Selec
 			"starred_at",
 			"play_date",
 			"rated_at",
-			"coalesce(annotation.hidden, 0) as hidden",
 		)
+	query = query.Column(r.hiddenColumn(userID))
 	if conf.Server.AlbumPlayCountMode == consts.AlbumPlayCountModeNormalized && r.tableName == "album" {
 		query = query.Columns(
 			fmt.Sprintf("round(coalesce(round(cast(play_count as float) / coalesce(%[1]s.song_count, 1), 1), 0)) as play_count", r.tableName),

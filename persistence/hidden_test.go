@@ -17,6 +17,7 @@ var _ = Describe("hidden flag", func() {
 		mfRepo     *mediaFileRepository
 		hidAlbum   = "hidden-album-1"
 		hidSong    = "hidden-song-1"
+		otherSong  = "hidden-song-2"
 	)
 
 	asUser := func(u model.User) context.Context {
@@ -60,10 +61,11 @@ var _ = Describe("hidden flag", func() {
 		mfRepo = NewMediaFileRepository(ctxA, GetDBXBuilder()).(*mediaFileRepository)
 		Expect(albumRepo.Put(&model.Album{ID: hidAlbum, LibraryID: 1, Name: "Hide Me"})).To(Succeed())
 		Expect(mfRepo.Put(&model.MediaFile{ID: hidSong, LibraryID: 1, AlbumID: hidAlbum, Path: "hidden/1.mp3", Title: "Hide Song"})).To(Succeed())
+		Expect(mfRepo.Put(&model.MediaFile{ID: otherSong, LibraryID: 1, AlbumID: hidAlbum, Path: "hidden/2.mp3", Title: "Other Song"})).To(Succeed())
 		DeferCleanup(func() {
-			_, _ = albumRepo.executeSQL(squirrel.Delete("annotation").Where(squirrel.Eq{"item_id": []string{hidAlbum, hidSong}}))
+			_, _ = albumRepo.executeSQL(squirrel.Delete("annotation").Where(squirrel.Eq{"item_id": []string{hidAlbum, hidSong, otherSong}}))
 			_, _ = albumRepo.executeSQL(squirrel.Delete("album").Where(squirrel.Eq{"id": hidAlbum}))
-			_, _ = mfRepo.executeSQL(squirrel.Delete("media_file").Where(squirrel.Eq{"id": hidSong}))
+			_, _ = mfRepo.executeSQL(squirrel.Delete("media_file").Where(squirrel.Eq{"id": []string{hidSong, otherSong}}))
 		})
 	})
 
@@ -167,5 +169,43 @@ var _ = Describe("hidden flag", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(q.Items).To(HaveLen(1))
 		Expect(q.Items[0].ID).To(Equal(hidSong))
+	})
+
+	Describe("an album whose songs are all hidden", func() {
+		BeforeEach(func() {
+			hide(ctxA, true, songSetter, hidSong)
+			hide(ctxA, true, songSetter, otherSong)
+		})
+
+		It("is hidden for that user only and reports hidden", func() {
+			Expect(albumIDs(ctxA)).ToNot(ContainElement(hidAlbum))
+			Expect(albumIDs(ctxB)).To(ContainElement(hidAlbum))
+			albums, err := NewAlbumRepository(ctxA, GetDBXBuilder()).GetAll(model.QueryOptions{Filters: squirrel.And{includeHiddenFilter("include_hidden", "true")}})
+			Expect(err).ToNot(HaveOccurred())
+			for _, a := range albums {
+				if a.ID == hidAlbum {
+					Expect(a.Hidden).To(BeTrue())
+				}
+			}
+		})
+
+		It("becomes visible again when one song is unhidden", func() {
+			hide(ctxA, false, songSetter, otherSong)
+			Expect(albumIDs(ctxA)).To(ContainElement(hidAlbum))
+		})
+
+		It("unhides its songs when the album is unhidden", func() {
+			hide(ctxA, false, albumSetter, hidAlbum)
+			Expect(albumIDs(ctxA)).To(ContainElement(hidAlbum))
+			Expect(songIDs(ctxA)).To(ContainElements(hidSong, otherSong))
+		})
+	})
+
+	It("does not hide an album without songs", func() {
+		Expect(albumRepo.Put(&model.Album{ID: "hidden-empty", LibraryID: 1, Name: "Empty"})).To(Succeed())
+		DeferCleanup(func() {
+			_, _ = albumRepo.executeSQL(squirrel.Delete("album").Where(squirrel.Eq{"id": "hidden-empty"}))
+		})
+		Expect(albumIDs(ctxA)).To(ContainElement("hidden-empty"))
 	})
 })
