@@ -267,6 +267,62 @@ var _ = Describe("hidden flag", func() {
 			Expect(artistIDs(ctxA)).To(ContainElement(artistID))
 		})
 
+		Describe("with albums in two libraries", func() {
+			var lib model.Library
+			var onlyLib1, both model.User
+			var count func(c context.Context, opts ...model.QueryOptions) int64
+
+			BeforeEach(func() {
+				var restricted model.User
+				_, lib, restricted = restrictedFixture("hidden-libs")
+				onlyLib1 = restricted
+				adminCtx := request.WithUser(GinkgoT().Context(), adminUser)
+				both = createUserWithLibraries("hidden-both", []int{1, lib.ID})
+				ur := NewUserRepository(adminCtx, GetDBXBuilder())
+				Expect(ur.Put(&both)).To(Succeed())
+				Expect(ur.SetUserLibraries(both.ID, []int{1, lib.ID})).To(Succeed())
+				DeferCleanup(func() { _ = ur.Delete(both.ID) })
+
+				_, err := albumRepo.executeSQL(squirrel.Insert("library_artist").Columns("library_id", "artist_id").Values(lib.ID, artistID))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(albumRepo.Put(&model.Album{ID: "hidden-album-2", LibraryID: lib.ID, Name: "Visible in lib 2",
+					Participants: model.Participants{model.RoleAlbumArtist: {{Artist: model.Artist{ID: artistID, Name: "Hide Artist"}}}}})).To(Succeed())
+				Expect(mfRepo.Put(&model.MediaFile{ID: "hidden-song-3", LibraryID: lib.ID, AlbumID: "hidden-album-2", Path: "hidden/3.mp3", Title: "Lib 2"})).To(Succeed())
+				DeferCleanup(func() {
+					_, _ = albumRepo.executeSQL(squirrel.Delete("media_file").Where(squirrel.Eq{"id": "hidden-song-3"}))
+				})
+				count = func(c context.Context, opts ...model.QueryOptions) int64 {
+					o := model.QueryOptions{Filters: squirrel.Eq{"artist.id": artistID}}
+					if len(opts) > 0 {
+						o.Filters = squirrel.And{o.Filters, opts[0].Filters}
+					}
+					n, err := NewArtistRepository(c, GetDBXBuilder()).CountAll(o)
+					Expect(err).ToNot(HaveOccurred())
+					return n
+				}
+				hide(asUser(onlyLib1), true, albumSetter, hidAlbum)
+				hide(asUser(both), true, albumSetter, hidAlbum)
+			})
+
+			It("is hidden for a user who only sees the library with hidden albums", func() {
+				Expect(artistIDs(asUser(onlyLib1))).ToNot(ContainElement(artistID))
+				Expect(count(asUser(onlyLib1))).To(BeZero())
+			})
+
+			It("stays visible for a user who also sees a library with a visible album", func() {
+				Expect(artistIDs(asUser(both))).To(ContainElement(artistID))
+				Expect(count(asUser(both))).To(Equal(int64(1)))
+			})
+
+			It("is hidden when the library filter selects the library with hidden albums", func() {
+				filter := model.QueryOptions{Filters: artistLibraryIdFilter("library_id", 1)}
+				Expect(artistIDs(asUser(both), filter)).ToNot(ContainElement(artistID))
+				Expect(count(asUser(both), filter)).To(BeZero())
+				other := model.QueryOptions{Filters: artistLibraryIdFilter("library_id", lib.ID)}
+				Expect(artistIDs(asUser(both), other)).To(ContainElement(artistID))
+			})
+		})
+
 		It("is visible to contexts that are not marked", func() {
 			hide(ctxA, true, albumSetter, hidAlbum)
 			Expect(artistIDs(request.WithUser(GinkgoT().Context(), adminUser))).To(ContainElement(artistID))

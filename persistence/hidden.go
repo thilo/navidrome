@@ -66,11 +66,15 @@ const allSongsHiddenSQL = "(EXISTS (SELECT 1 FROM media_file ms WHERE ms.album_i
 
 // artistAllAlbumsHiddenSQL is true for an artist that has albums, none of them visible to the user
 // (two arguments: the user ID, twice). The albums are those getArtist lists: by album artist or
-// artist role. Such an artist is left out of artist lists and searches.
-const artistAllAlbumsHiddenSQL = "(EXISTS (SELECT 1 FROM album_artists aa WHERE aa.artist_id = artist.id" +
-	" AND aa.role IN ('albumartist', 'artist'))" +
+// artist role. The check runs once per library_artist row, so each library is judged by its own
+// albums, and the library filters of the query decide which libraries count; the artist stays
+// listed when any of those rows passes. Such an artist is left out of artist lists and searches.
+const artistAllAlbumsHiddenSQL = "(EXISTS (SELECT 1 FROM album_artists aa JOIN album ON album.id = aa.album_id" +
+	" WHERE aa.artist_id = artist.id AND aa.role IN ('albumartist', 'artist')" +
+	" AND album.library_id = library_artist.library_id)" +
 	" AND NOT EXISTS (SELECT 1 FROM album_artists aa JOIN album ON album.id = aa.album_id" +
 	" WHERE aa.artist_id = artist.id AND aa.role IN ('albumartist', 'artist')" +
+	" AND album.library_id = library_artist.library_id" +
 	" AND NOT EXISTS (SELECT 1 FROM annotation ah WHERE ah.user_id = ? AND ah.hidden" +
 	" AND ah.item_type = 'album' AND ah.item_id = album.id) AND NOT " + allSongsHiddenSQL + "))"
 
