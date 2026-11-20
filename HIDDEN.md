@@ -21,8 +21,10 @@ without the mark, such as the scanner's admin context, see every row.
 - `PUT /api/song/{id}/hidden` and `PUT /api/album/{id}/hidden` take `{"hidden": true|false}` and
   write the caller's own flag; unknown IDs return 404.
 - Artist lists and searches (getArtists, getIndexes, search3, native `/api/artist`) leave out an artist
-  that has albums (album artist or artist role) when none is visible to the user; an artist without
-  albums stays, `include_hidden` lifts it, and `Get` by ID still resolves it.
+  that has albums (album artist or artist role) when none is visible to the user in the libraries
+  listed (the user's libraries, narrowed by a library filter); each library is judged by its own
+  albums, so an artist with a visible album in another listed library stays. An artist without
+  albums in a library stays, `include_hidden` lifts the rule, and `Get` by ID still resolves it.
 - Playing: album and playlist play, shuffle, play next and queue skip hidden songs
   (`ui/src/common/skipHidden.js`). A clicked hidden song, and the songs of a hidden album, still
   play. Playlist track listings show hidden songs dimmed.
