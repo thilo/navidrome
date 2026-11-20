@@ -23,7 +23,8 @@ without the mark, such as the scanner's admin context, see every row.
 - Artist lists and searches (getArtists, getIndexes, search3, native `/api/artist`) leave out an artist
   that has albums (album artist or artist role) when none is visible to the user in the libraries
   listed (the user's libraries, narrowed by a library filter); each library is judged by its own
-  albums, so an artist with a visible album in another listed library stays. An artist without
+  albums, so an artist with a visible album in another listed library stays, and its counters still
+  cover every listed library. An artist without
   albums in a library stays, `include_hidden` lifts the rule, and `Get` by ID still resolves it.
 - Playing: album and playlist play, shuffle, play next and queue skip hidden songs
   (`ui/src/common/skipHidden.js`). A clicked hidden song, and the songs of a hidden album, still
@@ -60,7 +61,8 @@ Not covered:
 - `persistence/sql_annotations.go`: `withAnnotation` selects the hidden field (`hiddenColumn`).
 - `persistence/artist_repository.go`:
   - register `include_hidden` in the artist filters (`r.filterMappings[...]` after `registerModel`);
-  - `selectArtist`, `CountAll`, `getAllIDs`: wrap with `applyHidden`;
+  - `selectArtist`, `getAllIDs`: wrap with `applyHiddenArtists` (a HAVING, so the stats of every library
+    still add up); `CountAll`: `applyHidden`;
   - `Get`: pass `model.IncludeHiddenFilter{}`.
 - `persistence/album_repository.go`:
   - register `include_hidden` filter in `albumFilters`;
