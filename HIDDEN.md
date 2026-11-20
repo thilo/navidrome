@@ -77,6 +77,9 @@ Not covered:
 - `persistence/playlist_repository.go`: `tracksQuery` selects `hidden` and `album_hidden`.
 - `persistence/playqueue_repository.go`: `loadTracks` adds `model.IncludeHiddenFilter{}`.
 - `persistence/playlist_track_repository.go`: `toModels` calls `withAlbumHidden`.
+- `persistence/sql_search.go`: `executeTwoPhase` calls `applyHiddenRowids` in Phase 1, so a page of
+  search results is filled after hidden rows are skipped (the like and MBID strategies are single
+  phase and already filtered).
 - `persistence/smart_playlist_repository.go`: `applyHiddenFor("media_file", ...)` on the count and select queries.
 - `db/db.go`: `goose.WithAllowMissing()` on `UpContext`, so upstream migrations dated before the
   fork's still run on databases that ran it (upstream migrations do not touch `annotation.hidden`).
