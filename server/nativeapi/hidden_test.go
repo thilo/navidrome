@@ -34,7 +34,7 @@ var _ = Describe("setHidden", func() {
 		req := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(body))
 		req = req.WithContext(contextWithRoute(req, rctx))
 		w := httptest.NewRecorder()
-		setHidden(w, req, repo, repo.Exists)
+		setHidden(w, req, repo)
 		return w
 	}
 
