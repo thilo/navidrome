@@ -208,4 +208,74 @@ var _ = Describe("hidden flag", func() {
 		})
 		Expect(albumIDs(ctxA)).To(ContainElement("hidden-empty"))
 	})
+
+	Describe("an artist whose albums are all hidden", func() {
+		const artistID = "hidden-artist-1"
+		artistIDs := func(c context.Context, opts ...model.QueryOptions) []string {
+			artists, err := NewArtistRepository(c, GetDBXBuilder()).GetAll(opts...)
+			Expect(err).ToNot(HaveOccurred())
+			ids := []string{}
+			for _, a := range artists {
+				ids = append(ids, a.ID)
+			}
+			return ids
+		}
+		withAlbumBy := func(albumID, name string) {
+			Expect(albumRepo.Put(&model.Album{ID: albumID, LibraryID: 1, Name: name,
+				Participants: model.Participants{model.RoleAlbumArtist: {{Artist: model.Artist{ID: artistID, Name: "Hide Artist"}}}}})).To(Succeed())
+		}
+
+		BeforeEach(func() {
+			Expect(NewArtistRepository(ctxA, GetDBXBuilder()).Put(&model.Artist{ID: artistID, Name: "Hide Artist"})).To(Succeed())
+			_, err := albumRepo.executeSQL(squirrel.Insert("library_artist").Columns("library_id", "artist_id").Values(1, artistID))
+			Expect(err).ToNot(HaveOccurred())
+			withAlbumBy(hidAlbum, "Hide Me")
+			DeferCleanup(func() {
+				_, _ = albumRepo.executeSQL(squirrel.Delete("album_artists").Where(squirrel.Eq{"artist_id": artistID}))
+				_, _ = albumRepo.executeSQL(squirrel.Delete("library_artist").Where(squirrel.Eq{"artist_id": artistID}))
+				_, _ = albumRepo.executeSQL(squirrel.Delete("artist").Where(squirrel.Eq{"id": artistID}))
+				_, _ = albumRepo.executeSQL(squirrel.Delete("album").Where(squirrel.Eq{"id": "hidden-album-2"}))
+			})
+		})
+
+		It("is left out of lists for the user who hid the album only", func() {
+			Expect(artistIDs(ctxA)).To(ContainElement(artistID))
+			hide(ctxA, true, albumSetter, hidAlbum)
+			Expect(artistIDs(ctxA)).ToNot(ContainElement(artistID))
+			Expect(artistIDs(ctxB)).To(ContainElement(artistID))
+		})
+
+		It("is left out of search, and the include_hidden filter lifts it", func() {
+			hide(ctxA, true, albumSetter, hidAlbum)
+			found, err := NewArtistRepository(ctxA, GetDBXBuilder()).Search("Hide Artist", model.QueryOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(found).To(BeEmpty())
+			inc := model.QueryOptions{Filters: squirrel.And{includeHiddenFilter("include_hidden", "true")}}
+			Expect(artistIDs(ctxA, inc)).To(ContainElement(artistID))
+		})
+
+		It("stays reachable by id", func() {
+			hide(ctxA, true, albumSetter, hidAlbum)
+			a, err := NewArtistRepository(ctxA, GetDBXBuilder()).Get(artistID)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(a.ID).To(Equal(artistID))
+		})
+
+		It("stays visible while one of its albums is visible", func() {
+			withAlbumBy("hidden-album-2", "Visible")
+			hide(ctxA, true, albumSetter, hidAlbum)
+			Expect(artistIDs(ctxA)).To(ContainElement(artistID))
+		})
+
+		It("is visible to contexts that are not marked", func() {
+			hide(ctxA, true, albumSetter, hidAlbum)
+			Expect(artistIDs(request.WithUser(GinkgoT().Context(), adminUser))).To(ContainElement(artistID))
+		})
+
+		It("is visible when it has no albums", func() {
+			_, err := albumRepo.executeSQL(squirrel.Delete("album_artists").Where(squirrel.Eq{"artist_id": artistID}))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(artistIDs(ctxA)).To(ContainElement(artistID))
+		})
+	})
 })

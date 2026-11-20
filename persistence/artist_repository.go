@@ -144,6 +144,7 @@ func NewArtistRepository(ctx context.Context, db dbx.Builder) model.ArtistReposi
 		"missing":    booleanFilter,
 		"library_id": artistLibraryIdFilter,
 	})
+	r.filterMappings["include_hidden"] = includeHiddenFilter
 	r.setSortMappings(map[string]string{ //nolint:gosec
 		"name":        "order_artist_name",
 		"starred_at":  "starred, starred_at",
@@ -209,14 +210,14 @@ func (r *artistRepository) selectArtist(options ...model.QueryOptions) SelectBui
 	query := r.newSelect(options...).Columns("artist.*",
 		"JSON_GROUP_OBJECT(library_artist.library_id, JSONB(library_artist.stats)) as library_stats_json")
 
-	query = r.applyLibraryFilterToArtistQuery(query)
+	query = r.applyHidden(r.applyLibraryFilterToArtistQuery(query), options...)
 	query = query.GroupBy("artist.id")
 	return r.withAnnotation(query, "artist.id")
 }
 
 func (r *artistRepository) CountAll(options ...model.QueryOptions) (int64, error) {
 	query := r.newSelect()
-	query = r.applyLibraryFilterToArtistQuery(query)
+	query = r.applyHidden(r.applyLibraryFilterToArtistQuery(query), options...)
 	// Only the annotation join is gated; the library_artist join above (and its count(distinct))
 	// must stay, since an artist can span multiple libraries.
 	if filtersNeedAnnotation(r.applyFilters(query, options...)) {
@@ -253,7 +254,7 @@ func (r *artistRepository) UpdateExternalInfo(a *model.Artist) error {
 }
 
 func (r *artistRepository) Get(id string) (*model.Artist, error) {
-	sel := r.selectArtist().Where(Eq{"artist.id": id})
+	sel := r.selectArtist(model.QueryOptions{Filters: model.IncludeHiddenFilter{}}).Where(Eq{"artist.id": id})
 	var dba dbArtists
 	if err := r.queryAll(sel, &dba); err != nil {
 		return nil, err
@@ -281,7 +282,7 @@ func (r *artistRepository) GetAll(options ...model.QueryOptions) (model.Artists,
 // getAllIDs returns just the artist IDs for the same row set as GetAll, skipping the
 // heavy stats columns and JSON post-processing.
 func (r *artistRepository) getAllIDs(options ...model.QueryOptions) ([]string, error) {
-	sq := r.applyLibraryFilterToArtistQuery(r.newSelect(options...).Columns("artist.id")).GroupBy("artist.id")
+	sq := r.applyHidden(r.applyLibraryFilterToArtistQuery(r.newSelect(options...).Columns("artist.id")), options...).GroupBy("artist.id")
 	if filtersNeedAnnotation(sq) {
 		sq = r.withAnnotation(sq, "artist.id")
 	}

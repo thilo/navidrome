@@ -50,6 +50,9 @@ func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ..
 			" AND ((ah.item_type = 'media_file' AND ah.item_id = media_file.id)"+
 			" OR (ah.item_type = 'album' AND ah.item_id = media_file.album_id)))", userID))
 	}
+	if table == "artist" {
+		return sq.Where(Expr("NOT "+artistAllAlbumsHiddenSQL, userID, userID))
+	}
 	// album: the only other table
 	return sq.Where(Expr("NOT EXISTS (SELECT 1 FROM annotation ah WHERE ah.user_id = ? AND ah.hidden"+
 		" AND ah.item_type = 'album' AND ah.item_id = album.id) AND NOT "+allSongsHiddenSQL, userID, userID))
@@ -60,6 +63,16 @@ func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ..
 const allSongsHiddenSQL = "(EXISTS (SELECT 1 FROM media_file ms WHERE ms.album_id = album.id)" +
 	" AND NOT EXISTS (SELECT 1 FROM media_file mv WHERE mv.album_id = album.id AND NOT EXISTS" +
 	" (SELECT 1 FROM annotation ap WHERE ap.user_id = ? AND ap.hidden AND ap.item_type = 'media_file' AND ap.item_id = mv.id)))"
+
+// artistAllAlbumsHiddenSQL is true for an artist that has albums, none of them visible to the user
+// (two arguments: the user ID, twice). The albums are those getArtist lists: by album artist or
+// artist role. Such an artist is left out of artist lists and searches.
+const artistAllAlbumsHiddenSQL = "(EXISTS (SELECT 1 FROM album_artists aa WHERE aa.artist_id = artist.id" +
+	" AND aa.role IN ('albumartist', 'artist'))" +
+	" AND NOT EXISTS (SELECT 1 FROM album_artists aa JOIN album ON album.id = aa.album_id" +
+	" WHERE aa.artist_id = artist.id AND aa.role IN ('albumartist', 'artist')" +
+	" AND NOT EXISTS (SELECT 1 FROM annotation ah WHERE ah.user_id = ? AND ah.hidden" +
+	" AND ah.item_type = 'album' AND ah.item_id = album.id) AND NOT " + allSongsHiddenSQL + "))"
 
 // hiddenColumn is the hidden field of a record: the user's own flag, and for an album also having
 // all its songs hidden.
