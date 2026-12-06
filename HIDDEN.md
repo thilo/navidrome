@@ -95,6 +95,7 @@ Not covered:
 - `ui/src/common/PlayButton.jsx`, `ui/src/common/ContextMenus.jsx`: song query of a hidden album sets `include_hidden`; `ContextMenus.jsx` also mounts `HideButton` for albums after `LoveButton`.
 - `ui/src/album/AlbumShow.jsx`: `filter={{ include_hidden: true }}` on the song list.
 - `ui/src/common/index.js`: export `HideButton`.
+- `ui/src/dataProvider/wrapperDataProvider.js`: `setHidden`, which `useToggleHidden` calls.
 - `ui/src/common/SongContextMenu.jsx`: import and call `useToggleHidden`, add `hide` menu option before `share` (disabled for songs of a hidden album).
 - `ui/src/album/AlbumDetails.jsx`: mount `HideButton` after `LoveButton`.
 - `ui/src/album/AlbumList.jsx`, `ui/src/song/SongList.jsx`: add `include_hidden` filter input.
@@ -109,8 +110,5 @@ cd ui && npm run lint && npm test && npm run build
 
 ## Merging a newer upstream
 
-- The new Go files (`persistence/hidden.go`, `server/nativeapi/hidden.go`, `server/subsonic/hidden.go`
-  and their tests) must adopt the per-call context signature of upstream refactor #6149
-  (repositories take the context on every call).
 - Run the migration test (`db/hidden_migration_test.go`) and check that the edits listed above still
   apply.

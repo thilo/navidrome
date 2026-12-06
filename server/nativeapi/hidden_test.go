@@ -18,8 +18,8 @@ type fakeHiddenRepo struct {
 	hidden map[string]bool
 }
 
-func (f *fakeHiddenRepo) Exists(id string) (bool, error) { return f.ids[id], nil }
-func (f *fakeHiddenRepo) SetHidden(hidden bool, ids ...string) error {
+func (f *fakeHiddenRepo) Exists(_ context.Context, id string) (bool, error) { return f.ids[id], nil }
+func (f *fakeHiddenRepo) SetHidden(_ context.Context, hidden bool, ids ...string) error {
 	for _, id := range ids {
 		f.hidden[id] = hidden
 	}

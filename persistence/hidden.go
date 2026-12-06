@@ -1,6 +1,7 @@
 package persistence
 
 import (
+	"context"
 	"fmt"
 
 	. "github.com/Masterminds/squirrel"
@@ -30,16 +31,16 @@ func hasIncludeHidden(f Sqlizer) bool {
 
 // applyHidden excludes the items hidden by the logged-in user from queries of the repository's
 // own table.
-func (r sqlRepository) applyHidden(sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
-	return r.applyHiddenFor(r.tableName, sq, options...)
+func (r sqlRepository) applyHidden(ctx context.Context, sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
+	return r.applyHiddenFor(ctx, r.tableName, sq, options...)
 }
 
 // hiddenUser returns the ID of the user whose hidden items to exclude, and false when the query
 // is not filtered: other contexts than client requests (model.WithHideHidden), such as the
 // scanner's, and queries with an include_hidden filter.
-func (r sqlRepository) hiddenUser(options []model.QueryOptions) (string, bool) {
-	userID := loggedUser(r.ctx).ID
-	if !model.HideHidden(r.ctx) || userID == invalidUserId {
+func (r sqlRepository) hiddenUser(ctx context.Context, options []model.QueryOptions) (string, bool) {
+	userID := loggedUser(ctx).ID
+	if !model.HideHidden(ctx) || userID == invalidUserId {
 		return "", false
 	}
 	if len(options) > 0 && hasIncludeHidden(options[0].Filters) {
@@ -50,8 +51,8 @@ func (r sqlRepository) hiddenUser(options []model.QueryOptions) (string, bool) {
 
 // applyHiddenFor excludes from queries of table the rows the logged-in user has hidden. A song is
 // hidden by its own flag or its album's.
-func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
-	userID, ok := r.hiddenUser(options)
+func (r sqlRepository) applyHiddenFor(ctx context.Context, table string, sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
+	userID, ok := r.hiddenUser(ctx, options)
 	if !ok {
 		return sq
 	}
@@ -71,8 +72,8 @@ func (r sqlRepository) applyHiddenFor(table string, sq SelectBuilder, options ..
 // applyHiddenArtists is applyHidden for artist queries grouped by artist. The condition is in
 // HAVING, so every library_artist row still feeds the stats of the artist, and the artist stays
 // listed when any of its rows passes.
-func (r sqlRepository) applyHiddenArtists(sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
-	userID, ok := r.hiddenUser(options)
+func (r sqlRepository) applyHiddenArtists(ctx context.Context, sq SelectBuilder, options ...model.QueryOptions) SelectBuilder {
+	userID, ok := r.hiddenUser(ctx, options)
 	if !ok {
 		return sq
 	}
@@ -82,17 +83,17 @@ func (r sqlRepository) applyHiddenArtists(sq SelectBuilder, options ...model.Que
 // applyHiddenRowids applies the hidden rule to Phase 1 of a search, which picks the rowid page: a
 // page picked before the rule would lose hidden rows afterwards and come back short. Artists are
 // judged over the libraries the user can access, as the grouped artist query is.
-func (r sqlRepository) applyHiddenRowids(sq SelectBuilder, options model.QueryOptions) SelectBuilder {
+func (r sqlRepository) applyHiddenRowids(ctx context.Context, sq SelectBuilder, options model.QueryOptions) SelectBuilder {
 	if r.tableName != "artist" {
-		return r.applyHiddenFor(r.tableName, sq, options)
+		return r.applyHiddenFor(ctx, r.tableName, sq, options)
 	}
-	userID, ok := r.hiddenUser([]model.QueryOptions{options})
+	userID, ok := r.hiddenUser(ctx, []model.QueryOptions{options})
 	if !ok {
 		return sq
 	}
 	var args []any
 	libraries := ""
-	if user := loggedUser(r.ctx); !user.IsAdmin {
+	if user := loggedUser(ctx); !user.IsAdmin {
 		libraries = " AND library_artist.library_id IN (SELECT library_id FROM user_library WHERE user_id = ?)"
 		args = append(args, user.ID)
 	}
@@ -132,8 +133,8 @@ func (r sqlRepository) hiddenColumn(userID string) Sqlizer {
 }
 
 // albumHiddenColumn tells whether the logged-in user has hidden the album of the song in mf.
-func (r sqlRepository) albumHiddenColumn(sq SelectBuilder, mf string) SelectBuilder {
-	userID := loggedUser(r.ctx).ID
+func (r sqlRepository) albumHiddenColumn(ctx context.Context, sq SelectBuilder, mf string) SelectBuilder {
+	userID := loggedUser(ctx).ID
 	if userID == invalidUserId {
 		return sq
 	}
@@ -149,15 +150,15 @@ func withAlbumHidden(mf *model.MediaFile) *model.MediaFile {
 }
 
 // SetHidden stores the flag in the logged-in user's annotations.
-func (r sqlRepository) SetHidden(hidden bool, ids ...string) error {
-	return r.annUpsert(map[string]any{"hidden": hidden}, ids...)
+func (r sqlRepository) SetHidden(ctx context.Context, hidden bool, ids ...string) error {
+	return r.annUpsert(ctx, map[string]any{"hidden": hidden}, ids...)
 }
 
 // SetHidden stores the flag. Unhiding an album whose songs are all hidden also unhides the songs,
 // otherwise the album would stay hidden.
-func (r *albumRepository) SetHidden(hidden bool, ids ...string) error {
+func (r *albumRepository) SetHidden(ctx context.Context, hidden bool, ids ...string) error {
 	if !hidden {
-		userID := loggedUser(r.ctx).ID
+		userID := loggedUser(ctx).ID
 		songs, args, err := Select("mf.id").From("media_file mf").Join("album ON album.id = mf.album_id").
 			Where(Eq{"album.id": ids}).Where(Expr(allSongsHiddenSQL, userID)).ToSql()
 		if err != nil {
@@ -165,9 +166,9 @@ func (r *albumRepository) SetHidden(hidden bool, ids ...string) error {
 		}
 		upd := Update("annotation").Set("hidden", false).Where(Eq{"user_id": userID, "item_type": "media_file"}).
 			Where(Expr("item_id IN ("+songs+")", args...))
-		if _, err := r.executeSQL(upd); err != nil {
+		if _, err := r.executeSQL(ctx, upd); err != nil {
 			return err
 		}
 	}
-	return r.sqlRepository.SetHidden(hidden, ids...)
+	return r.sqlRepository.SetHidden(ctx, hidden, ids...)
 }

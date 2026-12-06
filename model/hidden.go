@@ -26,5 +26,5 @@ func (IncludeHiddenFilter) ToSql() (string, []any, error) { return "1=1", nil, n
 // HiddenSetter is implemented by the album and media file repositories. The flag is stored per
 // user, in the annotations of the logged-in user.
 type HiddenSetter interface {
-	SetHidden(hidden bool, ids ...string) error
+	SetHidden(ctx context.Context, hidden bool, ids ...string) error
 }

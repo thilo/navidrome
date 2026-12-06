@@ -12,12 +12,12 @@ import (
 // not found.
 
 func isHiddenAlbum(ctx context.Context, ds model.DataStore, id string) bool {
-	n, err := ds.Album(ctx).CountAll(model.QueryOptions{Filters: squirrel.Eq{"album.id": id}})
+	n, err := ds.Album().CountAll(ctx, model.QueryOptions{Filters: squirrel.Eq{"album.id": id}})
 	return err == nil && n == 0
 }
 
 func isHiddenSong(ctx context.Context, ds model.DataStore, id string) bool {
-	n, err := ds.MediaFile(ctx).CountAll(model.QueryOptions{Filters: squirrel.Eq{"media_file.id": id}})
+	n, err := ds.MediaFile().CountAll(ctx, model.QueryOptions{Filters: squirrel.Eq{"media_file.id": id}})
 	return err == nil && n == 0
 }
 

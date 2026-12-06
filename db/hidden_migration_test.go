@@ -1,7 +1,6 @@
 package db_test
 
 import (
-	"context"
 	"database/sql"
 	"strconv"
 
@@ -36,10 +35,10 @@ var _ = Describe("hidden flag migration", func() {
 
 	DescribeTable("migrates",
 		func(setup func(d *sql.DB)) {
-			ctx := context.Background()
+			ctx := GinkgoT().Context()
 			d := newDB(ctx, lastUpstream)
 			setup(d)
-			Expect(goose.UpContext(ctx, d, "migrations")).To(Succeed())
+			Expect(goose.UpContext(ctx, d, "migrations", goose.WithAllowMissing())).To(Succeed())
 			Expect(hasCol(d, "annotation")).To(BeTrue())
 			Expect(hasCol(d, "album")).To(BeFalse())
 			Expect(hasCol(d, "media_file")).To(BeFalse())
