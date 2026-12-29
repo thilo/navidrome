@@ -22,4 +22,17 @@ describe('<HideButton />', () => {
     render(<HideButton resource="album" record={{ id: '1', hidden: true }} />)
     expect(screen.getByLabelText('resources.album.actions.unhide')).toBeTruthy()
   })
+
+  it('does not tint the icon with the primary color', () => {
+    render(
+      <HideButton
+        resource="album"
+        record={{ id: '1', hidden: true }}
+        color="primary"
+      />,
+    )
+    expect(
+      screen.getByLabelText('resources.album.actions.unhide').className,
+    ).not.toContain('MuiIconButton-colorPrimary')
+  })
 })
