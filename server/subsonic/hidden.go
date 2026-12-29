@@ -3,7 +3,7 @@ package subsonic
 import (
 	"context"
 
-	"github.com/Masterminds/squirrel"
+	"github.com/navidrome/navidrome/db/sqlb"
 	"github.com/navidrome/navidrome/model"
 )
 
@@ -12,12 +12,12 @@ import (
 // not found.
 
 func isHiddenAlbum(ctx context.Context, ds model.DataStore, id string) bool {
-	n, err := ds.Album().CountAll(ctx, model.QueryOptions{Filters: squirrel.Eq{"album.id": id}})
+	n, err := ds.Album().CountAll(ctx, model.QueryOptions{Filters: sqlb.Eq{"album.id": id}})
 	return err == nil && n == 0
 }
 
 func isHiddenSong(ctx context.Context, ds model.DataStore, id string) bool {
-	n, err := ds.MediaFile().CountAll(ctx, model.QueryOptions{Filters: squirrel.Eq{"media_file.id": id}})
+	n, err := ds.MediaFile().CountAll(ctx, model.QueryOptions{Filters: sqlb.Eq{"media_file.id": id}})
 	return err == nil && n == 0
 }
 

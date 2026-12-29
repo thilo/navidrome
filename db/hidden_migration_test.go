@@ -16,12 +16,12 @@ var _ = Describe("hidden flag migration", func() {
 	const lastUpstream = 20260922230428
 	hasCol := func(d *sql.DB, table string) bool {
 		var n int
-		Expect(d.QueryRow("SELECT count(*) FROM pragma_table_info(?) WHERE name = 'hidden'", table).Scan(&n)).To(Succeed())
+		Expect(d.QueryRowContext(GinkgoT().Context(), "SELECT count(*) FROM pragma_table_info(?) WHERE name = 'hidden'", table).Scan(&n)).To(Succeed())
 		return n > 0
 	}
 	exec := func(d *sql.DB, stmts ...string) {
 		for _, s := range stmts {
-			_, err := d.Exec(s)
+			_, err := d.ExecContext(GinkgoT().Context(), s)
 			Expect(err).ToNot(HaveOccurred(), s)
 		}
 	}
@@ -54,4 +54,15 @@ var _ = Describe("hidden flag migration", func() {
 			exec(d, "ALTER TABLE annotation ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT FALSE", record(20260922230429))
 		}),
 	)
+
+	It("keeps the hidden flags when newer upstream migrations run", func() {
+		ctx := GinkgoT().Context()
+		d := newDB(ctx, 20261120000000)
+		exec(d, "PRAGMA foreign_keys = OFF",
+			"INSERT INTO annotation (user_id, item_id, item_type, hidden) VALUES ('u', 'a', 'album', TRUE)")
+		Expect(goose.UpContext(ctx, d, "migrations", goose.WithAllowMissing())).To(Succeed())
+		var hidden bool
+		Expect(d.QueryRowContext(GinkgoT().Context(), "SELECT hidden FROM annotation WHERE item_id = 'a'").Scan(&hidden)).To(Succeed())
+		Expect(hidden).To(BeTrue())
+	})
 })

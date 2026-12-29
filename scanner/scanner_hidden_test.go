@@ -4,12 +4,12 @@ import (
 	"context"
 	"testing/fstest"
 
-	"github.com/Masterminds/squirrel"
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/core/artwork"
 	"github.com/navidrome/navidrome/core/metrics"
 	"github.com/navidrome/navidrome/core/playlists"
 	"github.com/navidrome/navidrome/db"
+	"github.com/navidrome/navidrome/db/sqlb"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/request"
 	"github.com/navidrome/navidrome/persistence"
@@ -48,7 +48,7 @@ var _ = Describe("Scanner with hidden items", func() {
 		_, err := s.ScanAll(ctx, true)
 		Expect(err).ToNot(HaveOccurred())
 
-		mfs, err := ds.MediaFile().GetAll(ctx, model.QueryOptions{Filters: squirrel.Eq{"title": "Taxman"}})
+		mfs, err := ds.MediaFile().GetAll(ctx, model.QueryOptions{Filters: sqlb.Eq{"title": "Taxman"}})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(mfs).To(HaveLen(1))
 		hiddenID := mfs[0].ID

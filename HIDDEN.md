@@ -37,6 +37,8 @@ Not covered:
   the refresh; changes show after the next refresh. Subsonic `getPlaylists` counts include hidden songs.
 - Artist album and song counters are computed by the scanner and include hidden items, so a
   partly hidden artist still reports them.
+- API v1 (`DevAPIv1`, off by default) does not filter hidden items: its routes do not mark the context,
+  and its criteria queries (`GetAllByCriteria`, `CountByCriteria`, groups, stats) have no hidden predicate.
 - Insights and Prometheus counters are unaffected (their contexts are not marked).
 - Only `en.json` has the new strings.
 
@@ -56,27 +58,28 @@ Not covered:
 
 ## Edits to upstream files (rebase checklist)
 
-- `model/annotation.go`: `Hidden` field (`structs:"-"`, so it is not an annotation join column).
-- `model/mediafile.go`: computed `AlbumHidden` field (`structs:"-"`).
-- `persistence/sql_annotations.go`: `withAnnotation` selects the hidden field (`hiddenColumn`).
+- `model/annotation.go`: `Hidden` field (`db:",readonly"`, so it is not an annotation join column).
+- `model/mediafile.go`: computed `AlbumHidden` field (`db:",readonly"`).
+- `persistence/sql_annotations.go`: `withAnnotation` selects the hidden field (`withHiddenColumn`).
 - `persistence/artist_repository.go`:
-  - register `include_hidden` in the artist filters (`r.filterMappings[...]` after `registerModel`);
+  - register `include_hidden` in the artist filters (`newArtistRepository`);
   - `selectArtist`, `getAllIDs`: wrap with `applyHiddenArtists` (a HAVING, so the stats of every library
     still add up); `CountAll`: `applyHidden`;
   - `Get`: pass `model.IncludeHiddenFilter{}`.
 - `persistence/album_repository.go`:
-  - register `include_hidden` filter in `albumFilters`;
+  - register `include_hidden` filter in `albumRestFilters`;
   - `selectAlbum`, `CountAll`, `getAllIDs`: wrap with `applyHidden`;
   - `Get`: add `model.IncludeHiddenFilter{}` to the id filter so a hidden item is still fetchable by id.
 - `persistence/mediafile_repository.go`:
-  - register `include_hidden` filter in `mediaFileFilter`;
-  - `selectMediaFile`: `albumHiddenColumn` and `applyHidden`; `CountAll`, `GetRandom` (first pass): `applyHidden`;
+  - register `include_hidden` filter in `mediaFileRestFilters`;
+  - `withMediaFileColumns`: `albumHiddenColumn`;
+  - `selectMediaFile`, `CountAll`, `getAllIDs`, `GetRandom` (first pass): `applyHidden`;
   - `GetRandom` second pass and `Get`: pass `model.IncludeHiddenFilter{}`;
-  - `dbMediaFiles.toModels`: `withAlbumHidden`;
-  - comment on `getAllIDs`.
+  - `dbMediaFile.PostScan`: a song of a hidden album reports hidden (playlist tracks scan through it too).
+- `persistence/artwork_hydration.go`: `cursorByIDs` fetches its chunks with `model.IncludeHiddenFilter{}`, as
+  the id pre-pass has already applied the hidden rule.
 - `persistence/playlist_repository.go`: `tracksQuery` selects `hidden` and `album_hidden`.
 - `persistence/playqueue_repository.go`: `loadTracks` adds `model.IncludeHiddenFilter{}`.
-- `persistence/playlist_track_repository.go`: `toModels` calls `withAlbumHidden`.
 - `persistence/sql_search.go`: `executeTwoPhase` calls `applyHiddenRowids` in Phase 1, so a page of
   search results is filled after hidden rows are skipped (the like and MBID strategies are single
   phase and already filtered).

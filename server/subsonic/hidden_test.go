@@ -7,7 +7,7 @@ import (
 )
 
 var _ = Describe("visibleIndexesToFull", func() {
-	mfs := model.MediaFiles{{ID: "A"}, {ID: "B", Annotations: model.Annotations{Hidden: true}}, {ID: "C"}}
+	mfs := model.MediaFiles{{ID: "A"}, {ID: "B", Hidden: true}, {ID: "C"}}
 
 	It("maps indexes of the list without hidden songs to the full list", func() {
 		Expect(visibleIndexesToFull(mfs, []int{1})).To(Equal([]int{2}))

@@ -1,6 +1,10 @@
 package model
 
-import "context"
+import (
+	"context"
+
+	"github.com/navidrome/navidrome/db/sqlb"
+)
 
 type hideHiddenKey struct{}
 
@@ -21,7 +25,7 @@ func HideHidden(ctx context.Context) bool {
 // items from the query.
 type IncludeHiddenFilter struct{}
 
-func (IncludeHiddenFilter) ToSql() (string, []any, error) { return "1=1", nil, nil }
+func (IncludeHiddenFilter) ToSQL() (sqlb.SQL, []any, error) { return "1=1", nil, nil }
 
 // HiddenSetter is implemented by the album and media file repositories. The flag is stored per
 // user, in the annotations of the logged-in user.

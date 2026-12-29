@@ -31,7 +31,7 @@ var _ = Describe("setHidden", func() {
 	call := func(id, body string) *httptest.ResponseRecorder {
 		rctx := chi.NewRouteContext()
 		rctx.URLParams.Add("id", id)
-		req := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(body))
+		req := httptest.NewRequestWithContext(GinkgoT().Context(), http.MethodPut, "/", strings.NewReader(body))
 		req = req.WithContext(contextWithRoute(req, rctx))
 		w := httptest.NewRecorder()
 		setHidden(w, req, repo)
